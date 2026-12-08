@@ -1,0 +1,32 @@
+# Models, Traces and experiment outputs (large; never in git)
+models/
+traces/
+*.gguf
+*.safetensors
+*.bin
+experiments/*/out/
+
+# Build
+build/
+bin/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
