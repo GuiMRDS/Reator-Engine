@@ -46,7 +46,7 @@ The numbers we report are measured here; anything else is labelled.
 
 ## Workflow
 
-- Git, default branch `main` (no remote yet). One branch per change → commits → PR. The user decides commits, pushes and merges; ask when they haven't said.
+- Git, default branch `main`, remote `origin` = github.com/GuiMRDS/Reator-Engine (private). One branch per change → commits → PR. The user decides commits, pushes and merges; ask when they haven't said.
 - Commit messages: `type(scope): summary` (`feat`, `fix`, `perf`, `docs`, `chore`, `exp`) with a body that says why.
 - A decision that is hard to reverse (model format, language, cache layout, graph representation) gets an ADR in `docs/adr/` (next number) and a line in `docs/README.md`; new domain words go to `GLOSSARY.md`.
 - Experiments live in `experiments/<date>-<name>/` with the command, the config and the result; big Traces stay out of git.
