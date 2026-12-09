@@ -42,6 +42,20 @@ def probs_by_row(trace, probs_path: Path, done: list[dict]) -> np.ndarray:
     return out
 
 
+def normalize_reference(text: str) -> str:
+    """Undo how llama-completion prints a generation (`--no-display-prompt`, Windows).
+
+    It writes stdout in text mode (CRLF), prints a newline before the first
+    generated piece, appends " [end of text]" at an end-of-generation token and
+    stops one token before -n. The captured text has none of these, so the
+    comparison runs over the shorter of the two.
+    """
+    text = text.replace("\r\n", "\n")
+    text = text.removeprefix("\n")
+    text = text.rstrip()
+    return text.removesuffix("[end of text]").rstrip()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("trace", type=Path)
@@ -88,10 +102,18 @@ def main() -> int:
 
     refs = []
     for ref, d in zip(a.reference, done, strict=False):
-        want = ref.read_text(encoding="utf-8")
+        want = normalize_reference(ref.read_bytes().decode("utf-8"))
         got = d["text"]
         n = min(len(want), len(got))
-        refs.append({"prompt": d["prompt"], "equal_prefix_chars": n, "match": want[:n] == got[:n]})
+        refs.append(
+            {
+                "prompt": d["prompt"],
+                "reference_chars": len(want),
+                "captured_chars": len(got),
+                "compared_chars": n,
+                "match": n > 0 and want[:n] == got[:n],
+            }
+        )
     res["reference"] = refs
 
     ok = (
