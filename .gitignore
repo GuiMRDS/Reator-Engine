@@ -1,6 +1,8 @@
 # Models, Traces and experiment outputs (large; never in git)
 models/
-traces/
+/traces/
+*.rtrace
+*.f32
 *.gguf
 *.safetensors
 *.bin

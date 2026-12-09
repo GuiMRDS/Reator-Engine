@@ -1,0 +1,33 @@
+name: ci-tracer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "tools/moe-trace/**"
+      - ".github/workflows/ci-tracer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch llama.cpp at the pinned commit
+        run: |
+          commit=$(cat tools/moe-trace/LLAMA_CPP_COMMIT)
+          git init -q llama.cpp
+          git -C llama.cpp fetch -q --depth 1 https://github.com/ggml-org/llama.cpp.git "$commit"
+          git -C llama.cpp checkout -q FETCH_HEAD
+      - name: Build moe-trace (CPU only, portable)
+        run: |
+          cmake -S tools/moe-trace -B build -DCMAKE_BUILD_TYPE=Release \
+                -DLLAMA_CPP_DIR="$PWD/llama.cpp" -DGGML_NATIVE=OFF
+          cmake --build build -j 4
+      - name: Usage message runs
+        run: |
+          out=$(./build/moe-trace 2>&1 || true)
+          echo "$out" | grep -q "usage: moe-trace"
