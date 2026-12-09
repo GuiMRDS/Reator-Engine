@@ -27,8 +27,11 @@ Um pedaço de pesos lido do disco de uma vez: um Expert inteiro ou uma camada do
 **Trace** (_Trace_):
 O registro de quais Experts o Roteador escolheu em cada camada de cada token, durante uma geração real, junto com o prompt e o tipo de tarefa. Matéria-prima do Simulador e do Grafo.
 
-**Grafo de coativação** (_CoactivationGraph_):
-Grafo em que cada nó é um Expert e cada aresta diz com que frequência um Expert é usado logo depois de outro: na camada seguinte do mesmo token, ou no mesmo lugar do token seguinte. Aprendido dos Traces.
+**Grafo de ligações** (_LinkGraph_):
+Grafo em que cada nó é um Expert e cada aresta diz com que frequência um Expert é escolhido logo depois de outro: na camada seguinte (ou duas adiante) do mesmo token, ou na mesma camada do token seguinte. Aprendido dos Traces; pode guardar contagens ou probabilidades normalizadas.
+
+**Validação cruzada** (_CrossValidation_):
+Separar os prompts em 5 partes: as políticas aprendem com 4 e são medidas na 5ª, revezando. O desvio entre as partes é a variação usada no critério de decisão.
 
 **Perfil de conhecimento** (_KnowledgeProfile_):
 O conjunto de Experts que um tipo de tarefa (código, conversa, matemática, português…) mais usa. Serve para Aquecer o Cache antes de começar.
@@ -43,6 +46,9 @@ Os Experts que estão na memória agora. Uma Política decide quem sai quando fa
 
 **Política** (_Policy_):
 A regra que decide o que fica no Cache e o que é Pré-carregado: LRU, LFU, estática por frequência, pelo Grafo, ou Belady.
+
+**Fase de prompt** (_Prefill_):
+Quando o modelo lê o pedido inteiro, vários tokens de uma vez. Fica no Trace, marcada, mas fora das métricas principais, que usam só a geração token a token.
 
 **Belady** (_Belady_):
 A política ideal que sabe o futuro: tira do Cache o Expert que vai demorar mais para ser usado. Impossível na prática; serve de teto para comparar.
