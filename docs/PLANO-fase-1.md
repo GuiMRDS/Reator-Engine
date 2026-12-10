@@ -57,6 +57,7 @@ com margem maior que 2 desvios entre as partes, nos orçamentos que cabem na má
 |---|---|
 | 10/12/2026 | O trace principal do Qwen3-30B é gravado no **Q3_K_S**, junto com os mesmos 20 prompts no Q4_K_M (temperatura 0). Se os Experts escolhidos coincidirem em **≥ 90 %** (por camada e por token, onde o contexto é igual), o critério usa o Q3_K_S e o RESULTADOS registra a sobreposição. Se coincidirem menos, o Q4_K_M é gravado completo. |
 | 10/12/2026 | A gravação com camadas na GPU (Vulkan) foi pedida, mas não roda nesta máquina: o Controle Inteligente de Aplicativos do Windows bloqueia o gerador de shaders do build e os binários oficiais com Vulkan. Ele não foi desligado, porque é uma configuração de segurança do usuário. A gravação segue só na CPU. |
+| 10/12/2026 | Limite de RAM livre das gravações da Fase 1 baixado de 12 para **9 GB** (decisão 19): mesmo com tudo fechado, o Windows deixa ~10 GB livres. O Q3_K_S fica um pouco maior que a memória livre e o resto é lido do NVMe; grava mais devagar, com a mesma saída. |
 | 10/12/2026 | O `llama-bench` também é bloqueado pelo mesmo controle. O tempo de cálculo (decisão 11) passa a ser medido pela própria gravação e pelo `llama-completion`. |
 
 ## Pull requests
