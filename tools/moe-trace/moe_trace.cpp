@@ -159,7 +159,7 @@ bool eval_cb(struct ggml_tensor * t, bool ask, void * ud) {
 struct Args {
     std::string model, prompts, out, probs_out;
     std::vector<int> moe_layers, only;
-    int top_k = 0, n_expert = 0, threads = 6, ctx = 4096, max_new = 256;
+    int top_k = 0, n_expert = 0, threads = 6, ctx = 4096, max_new = 256, ngl = 0;
     float temp = 0.0f;
     uint32_t seed = 1234;
 };
@@ -179,7 +179,7 @@ std::vector<int> parse_ints(const std::string & s) {
         "usage: moe-trace -m model.gguf --prompts formatted.jsonl --out trace.rtrace\n"
         "                 --moe-layers 0,1,.. --top-k K --n-expert E\n"
         "                 [--max-new 256] [--temp 0] [--seed N] [--threads 6] [--ctx 4096]\n"
-        "                 [--only 0,3,7] [--probs-out probs.f32]\n"
+        "                 [--only 0,3,7] [--probs-out probs.f32] [--ngl 0]\n"
         "The .rtrace header must already exist (tools/record_traces.py writes it).\n");
     std::exit(2);
 }
@@ -204,6 +204,7 @@ Args parse(int argc, char ** argv) {
         else if (k == "--temp") a.temp = (float) std::atof(val().c_str());
         else if (k == "--seed") a.seed = (uint32_t) std::strtoul(val().c_str(), nullptr, 10);
         else if (k == "--threads") a.threads = std::atoi(val().c_str());
+        else if (k == "--ngl") a.ngl = std::atoi(val().c_str());
         else if (k == "--ctx") a.ctx = std::atoi(val().c_str());
         else usage();
     }
@@ -318,7 +319,7 @@ int main(int argc, char ** argv) {
 
     llama_backend_init();
     llama_model_params mp = llama_model_default_params();
-    mp.n_gpu_layers = 0;  // decision 1: CPU only
+    mp.n_gpu_layers = a.ngl;  // 0 = CPU only (decision 1); >0 only to record faster
     llama_model * model = llama_model_load_from_file(a.model.c_str(), mp);
     if (!model) { std::fprintf(stderr, "moe-trace: cannot load %s\n", a.model.c_str()); return 1; }
     const llama_vocab * vocab = llama_model_get_vocab(model);
