@@ -48,10 +48,12 @@ Side measurements, each a script whose output and command land in `docs/data/`:
 
 - **Unit**: a routed Expert `(layer, index)` with its real bytes from the GGUF. Trunk and shared Experts are pinned and outside the budget; the report shows each budget in GB and whether trunk + budget fits ~15 GB.
 - **Budgets**: 5, 10, 15, 20, 30, 40 and 50 % of the routed Experts.
-- **Events**: decode tokens only; prefill rows are reported apart. At each layer the policy may issue prefetches; then the router's set is requested; hits are free, misses wait for an in-flight read or issue one.
+- **Events**: prefill rows move the cache and the clock but metrics count decode tokens only. At each layer the router's set is requested (hits are free; a late hit waits for a pre-load already being read; a miss issues a demand read), then the policy names its pre-loads, which overlap that layer's compute.
+- **Disk queue**: demand reads go before queued pre-loads; a started read is never interrupted. A pre-load has a deadline, the step where its target layer runs: one still queued after it is cancelled and frees its slot, and one still queued when its Expert is requested becomes a plain miss. Pre-load bytes count when the read starts.
 - **Cost of a read**: 3 reads per Expert (gate, up and down live in three separate GGUF tensors); a variant assumes Experts repacked contiguously (1 read).
 - **Time**: per layer, compute (measured, swept 0.5×–2×) overlaps the disk queue (measured bandwidth and latency per queue depth). Useless prefetches occupy the disk too.
-- **Prefetch space**: prefetched Experts live in the same budget and enter as most recent; a variant reserves 5 % of the budget as a prefetch area.
+- **Prefetch space**: prefetched Experts take room in the same budget from the moment they are queued and enter as most recent; a slot being read cannot be evicted. A variant reserves 5 % of the budget as a prefetch area.
+- **Hidden read fraction** = 1 − stall ÷ (time of the reads the decode used). It is negative when pre-loads delay demand reads more than they hide.
 - **Metrics**: hit rate, bytes read per token, estimated time per token, share of read time hidden behind compute, prefetch precision and coverage, wasted bytes.
 
 ## Evaluation
