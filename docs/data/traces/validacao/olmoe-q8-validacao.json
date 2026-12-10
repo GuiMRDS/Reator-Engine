@@ -1,0 +1,39 @@
+{
+  "trace": "olmoe-validacao.rtrace",
+  "rows": 788,
+  "layers": 16,
+  "top_k": 8,
+  "distinct_experts_ok": true,
+  "topk_matches_probs_rows": 1.0,
+  "chosen_are_at_least_kth": true,
+  "weights_max_err_raw": 0.0,
+  "weights_max_err_normalized": 0.3541048765182495,
+  "weights_mode": "raw",
+  "weights_ok": true,
+  "uniform_usage_layers": 0,
+  "usage_cv_mean": 0.8307417035303515,
+  "reference": [
+    {
+      "prompt": 0,
+      "reference_chars": 865,
+      "captured_chars": 872,
+      "compared_chars": 865,
+      "match": true
+    },
+    {
+      "prompt": 1,
+      "reference_chars": 772,
+      "captured_chars": 774,
+      "compared_chars": 772,
+      "match": true
+    },
+    {
+      "prompt": 2,
+      "reference_chars": 509,
+      "captured_chars": 509,
+      "compared_chars": 509,
+      "match": true
+    }
+  ],
+  "ok": true
+}

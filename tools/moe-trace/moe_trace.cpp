@@ -382,7 +382,11 @@ int main(int argc, char ** argv) {
             const llama_pos pos = i;
             llama_batch_ext_set_pos(batch, idx, &pos);
         }
-        llama_batch_ext_set_output_logits(batch, n - 1, true);
+        // Every prefill token is an output: otherwise llama.cpp keeps only the
+        // output rows (inp_out_ids) before the last layer's FFN, and that layer's
+        // router would run for the final token alone. Sampling (-1) still reads
+        // the last token's logits.
+        for (int i = 0; i < n; i++) llama_batch_ext_set_output_logits(batch, i, true);
         if (llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) { rc = 1; break; }
         cap.flush_all();
         if (!cap.error.empty()) { std::fprintf(stderr, "moe-trace: %s\n", cap.error.c_str()); rc = 1; break; }
