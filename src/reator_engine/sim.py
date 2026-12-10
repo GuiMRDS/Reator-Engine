@@ -12,6 +12,10 @@ The simulation follows docs/ARCHITECTURE.md ("Simulation model"):
   Expert as the GGUF stores it, or 1 read for a repacked Expert).
 - Pre-loaded Experts take room in the same budget (or in a reserved pre-load area) from
   the moment their read is issued; a slot being read cannot be evicted.
+- A pre-load has a deadline: the step where its target layer runs. One still queued (not
+  started) after its deadline is cancelled and frees its slot, as an engine would drop a
+  stale request. One still queued when its Expert is requested becomes a plain demand read
+  (a miss). Pre-load bytes count when the read starts.
 - Prefill rows move the cache and the clock but are not counted: metrics are decode only.
 """
 
@@ -52,7 +56,8 @@ class Metrics:
     misses: int = 0
     bytes_demand: int = 0
     bytes_prefetch: int = 0
-    prefetch_issued: int = 0
+    prefetch_issued: int = 0  # pre-load reads started
+    prefetch_cancelled: int = 0  # queued pre-loads dropped before starting
     prefetch_used: int = 0
     prefetch_wasted_bytes: int = 0
     served_by_prefetch: int = 0
@@ -77,6 +82,7 @@ class Metrics:
             "prefetch_bytes_per_token": self.bytes_prefetch / t,
             "wasted_bytes_per_token": self.prefetch_wasted_bytes / t,
             "prefetch_precision": self.prefetch_used / issued if self.prefetch_issued else None,
+            "prefetch_cancelled_per_token": self.prefetch_cancelled / t,
             "prefetch_coverage": self.served_by_prefetch / would_miss if would_miss else None,
             "seconds_per_token": self.wall_s / t,
             "stall_seconds_per_token": self.stall_s / t,
@@ -93,7 +99,7 @@ class _Disk:
     def __init__(self, bandwidth_bps: float) -> None:
         self.bw = bandwidth_bps
         self.free_at = 0.0
-        self.queue: list[tuple[int, int, float]] = []  # (key, size, issued_at)
+        self.queue: list[tuple[int, int, float, int]] = []  # (key, size, issued_at, deadline)
         self.head = 0
 
     def cost(self, size: int) -> float:
@@ -103,7 +109,7 @@ class _Disk:
         """Start every queued pre-load that can start before `now`; return their keys."""
         started = []
         while self.head < len(self.queue):
-            key, size, issued = self.queue[self.head]
+            key, size, issued, _ = self.queue[self.head]
             if ready.get(key) != float("inf"):  # already read on demand, or gone
                 self.head += 1
                 continue
@@ -124,10 +130,10 @@ class _Disk:
         self.free_at = start + self.cost(size)
         return self.free_at
 
-    def enqueue(self, key: int, size: int, now: float) -> None:
-        self.queue.append((key, size, now))
+    def enqueue(self, key: int, size: int, now: float, deadline: int) -> None:
+        self.queue.append((key, size, now, deadline))
 
-    def pending(self) -> list[tuple[int, int, float]]:
+    def pending(self) -> list[tuple[int, int, float, int]]:
         return self.queue[self.head :]
 
 
@@ -194,18 +200,28 @@ def simulate(
 
     now = 0.0
     measuring = False
+    step = 0  # global (token, layer) counter, for pre-load deadlines
 
     def is_resident(k: int) -> bool:
         return k in pinned or k in main or k in area
 
     def evict_one(store: OrderedDict, which: int) -> bool:
         if belady and store is main:
+            busy = []  # live entries whose bytes are still arriving: not evictable yet
+            found = False
             while heap:
                 neg, k = heapq.heappop(heap)
-                if k in main and next_use.get(k) == -neg and ready.get(k, 0.0) <= now:
-                    _drop(k, main, 0)
-                    return True
-            return False
+                if k not in main or next_use.get(k) != -neg:
+                    continue  # stale entry
+                if ready.get(k, 0.0) > now:
+                    busy.append((neg, k))
+                    continue
+                _drop(k, main, 0)
+                found = True
+                break
+            for entry in busy:
+                heapq.heappush(heap, entry)
+            return found
         for k in store:
             if ready.get(k, 0.0) <= now:
                 _drop(k, store, which)
@@ -240,6 +256,16 @@ def simulate(
         disk.queue.clear()
         disk.head = 0
 
+    def cancel_stale(step: int) -> None:
+        for k, _, _, deadline in disk.pending():
+            if deadline < step and ready.get(k) == float("inf"):
+                store, which = (main, 0) if k in main else (area, 1)
+                del store[k]
+                used_bytes[which] -= size_of[k]
+                ready.pop(k, None)
+                from_pf.pop(k, None)
+                m.prefetch_cancelled += 1
+
     def warm(keys: list[int]) -> None:
         for k in keys:
             if is_resident(k):
@@ -265,7 +291,10 @@ def simulate(
             for t in range(rows.shape[0]):
                 for layer in range(L):
                     chosen = rows[t, layer]
-                    disk.advance(now, ready)
+                    cancel_stale(step)
+                    for k in disk.advance(now, ready):
+                        m.prefetch_issued += 1
+                        m.bytes_prefetch += size_of[k]
                     wait_until = now
                     base = layer * n_experts
                     for e in chosen:
@@ -292,10 +321,16 @@ def simulate(
                         store = main if k in main else area if k in area else None
                         if store is not None:
                             r = ready.get(k, float("inf"))
-                            if r == float("inf"):  # queued pre-load, not started: start now
+                            if r == float("inf"):  # queued pre-load, not started: a miss
                                 r = disk.demand(now, size_of[k])
                                 ready[k] = r
-                            if measuring:
+                                from_pf.pop(k, None)
+                                if measuring:
+                                    m.misses += 1
+                                    m.bytes_demand += size_of[k]
+                                    m.used_read_s += disk.cost(size_of[k])
+                                    m.prefetch_cancelled += 1
+                            elif measuring:
                                 if r <= now:
                                     m.hits += 1
                                 else:
@@ -366,18 +401,19 @@ def simulate(
                         insert(k, store, which)
                         ready[k] = float("inf")
                         from_pf[k] = True
-                        disk.enqueue(k, size_of[k], now)
+                        dist = (k // n_experts - layer) % L or L
+                        disk.enqueue(k, size_of[k], now, step + dist)
                         if belady:
                             next_use[k] = 1 << 62
                             heapq.heappush(heap, (-(1 << 62), k))
-                        if measuring:
-                            m.prefetch_issued += 1
-                            m.bytes_prefetch += size_of[k]
                     now += c
+                    step += 1
                 if measuring:
                     m.tokens += 1
     # pre-loads never used by the end of the replay are waste too
     for k, pending in list(from_pf.items()):
-        if pending:
+        if pending and ready.get(k) != float("inf"):
             m.prefetch_wasted_bytes += size_of[k]
+        elif pending:
+            m.prefetch_cancelled += 1
     return m

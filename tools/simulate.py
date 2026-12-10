@@ -106,7 +106,7 @@ class Job:
 _CACHE: dict[str, tuple[dict, list[PromptRun]]] = {}
 
 
-def run_job(job: Job) -> dict:
+def run_job(job: Job) -> dict | None:
     if job.trace not in _CACHE:
         _CACHE[job.trace] = prompt_runs(Path(job.trace))
     meta, runs = _CACHE[job.trace]
@@ -114,6 +114,8 @@ def run_job(job: Job) -> dict:
     present = list(range(len(runs)))  # prompt_slices order == prompt index order
     train = [runs[i] for i in present if folds[i] != job.fold]
     test = [runs[i] for i in present if folds[i] == job.fold]
+    if not test or not train:
+        return None  # a Trace with fewer prompts per task than folds
     eb = [int(b) for b in meta["expert_bytes"]]
     n_e = int(meta["n_experts"])
     routed = sum(eb) * n_e
@@ -212,7 +214,8 @@ def main() -> int:
     rows = []
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         for i, row in enumerate(ex.map(run_job, jobs, chunksize=1), 1):
-            rows.append(row)
+            if row is not None:
+                rows.append(row)
             if i % 10 == 0 or i == len(jobs):
                 print(f"{i}/{len(jobs)} simulações", flush=True)
     keys = list(dict.fromkeys(k for r in rows for k in r))

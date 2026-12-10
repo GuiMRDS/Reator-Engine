@@ -221,7 +221,7 @@ class GraphProfile(Graph):
         return [] if self.detect else self._warm(task, budget, size_of)
 
     def warm_after_prefill(self, prefill, budget, size_of):
-        if not self.detect:
+        if not self.detect or not self.prefill_profiles or not prefill.size:
             return []
         c = np.zeros((self.L, self.E), dtype=np.float64)
         for layer in range(self.L):

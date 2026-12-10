@@ -3,7 +3,15 @@ from collections import Counter, OrderedDict
 import numpy as np
 import pytest
 
-from reator_engine.policies import LRU, Belady, Graph, GraphProfile, OracleNext, Popularity
+from reator_engine.policies import (
+    LRU,
+    Belady,
+    Graph,
+    GraphProfile,
+    OracleNext,
+    Policy,
+    Popularity,
+)
 from reator_engine.sim import CostModel, PromptRun, simulate
 
 SIZE = 100
@@ -76,6 +84,23 @@ def test_lru_and_belady_match_kimi_sim_cache(seed, cap) -> None:
     assert simulate([run], Belady(), **common).hits >= simulate([run], LRU(), **common).hits
 
 
+@pytest.mark.parametrize("seed", [0, 1])
+def test_belady_with_top_k_keeps_experts_whose_read_is_in_flight(seed) -> None:
+    # Several misses in one layer: the first are still being read when the next one needs
+    # room. Belady must pass over them for now without forgetting them, or they become
+    # impossible to evict and the cache stops admitting anything.
+    rng = np.random.default_rng(seed)
+    E, L, k = 32, 4, 4
+    decode = np.stack([[rng.choice(E, k, replace=False) for _ in range(L)] for _ in range(400)])
+    run = run_of(decode)
+    common = dict(n_experts=E, expert_bytes=[SIZE] * L, budget_bytes=40 * SIZE, cost=FAST)
+    lru = simulate([run], LRU(), **common).hits
+    bel = simulate([run], Belady(), **common).hits
+    bypass = simulate([run], Belady(bypass=True), **common).hits
+    assert bel > lru
+    assert bel >= 0.95 * bypass
+
+
 def test_cyclic_access_defeats_lru_but_not_belady() -> None:
     run, E = flat(list(range(5)) * 20, 5)
     common = dict(n_experts=E, expert_bytes=[SIZE], budget_bytes=4 * SIZE, cost=FAST)
@@ -141,6 +166,51 @@ def test_prefetched_reads_are_never_double_counted() -> None:
     assert m.bytes_demand + m.bytes_prefetch <= distinct * SIZE + m.prefetch_wasted_bytes
 
 
+class _Flood(Policy):
+    """Pre-loads `n` Experts of the next layer that are never used (ids >= E // 2)."""
+
+    name = "flood"
+
+    def __init__(self, n: int, E: int) -> None:
+        self.n, self.E = n, E
+
+    def prefetch(self, layer, chosen, t, weights, phase):
+        nxt = (layer + 1) % 2
+        return [nxt * self.E + self.E // 2 + i for i in range(self.n)]
+
+
+def test_stale_pre_loads_are_cancelled_instead_of_read_late() -> None:
+    # 8 useless pre-loads per layer on a disk that reads one Expert per layer: most must be
+    # dropped at their deadline, and the ones read never delay a demand read.
+    rng = np.random.default_rng(3)
+    test = [run_of(rng.integers(0, 4, (300, 2, 1)))]
+    cost = CostModel(bandwidth_bps=SIZE / 1.0, compute_s_per_layer=1.0)
+    common = dict(n_experts=16, expert_bytes=[SIZE, SIZE], budget_bytes=12 * SIZE, cost=cost)
+    m = simulate(test, _Flood(8, 16), **common)
+    assert m.prefetch_issued <= 300 * 2  # at most one read fits in each layer's compute
+    assert m.prefetch_cancelled > 4 * m.prefetch_issued
+    assert m.stall_s == pytest.approx(m.misses * 1.0)
+
+
+def test_a_requested_pre_load_that_has_not_started_is_a_miss() -> None:
+    class Ask(Policy):
+        name = "ask"
+
+        def prefetch(self, layer, chosen, t, weights, phase):
+            return [1 * 4 + 2] if layer == 0 else []  # layer 1, Expert 2: will be used
+
+    # A busy disk: the demand read of layer 0 holds it, so the pre-load is still queued
+    # when layer 1 asks for Expert 2.
+    test = [run_of([[[0], [2]]])]
+    cost = CostModel(bandwidth_bps=SIZE / 10.0, compute_s_per_layer=0.0)
+    m = simulate(
+        test, Ask(), n_experts=4, expert_bytes=[SIZE, SIZE], budget_bytes=4 * SIZE, cost=cost
+    )
+    assert (m.hits, m.late, m.misses) == (0, 0, 2)
+    assert m.prefetch_issued == 0 and m.bytes_prefetch == 0
+    assert m.bytes_demand == 2 * SIZE
+
+
 def test_popularity_pins_the_most_used_and_reads_each_once() -> None:
     train = [run_of([[[0]], [[0]], [[0]], [[1]], [[1]], [[2]]])]
     p = Popularity()
@@ -177,6 +247,15 @@ def test_detected_profile_picks_the_task_from_the_prefill() -> None:
     test = [run_of([[[2]]], task="codigo", prefill=[[[3]], [[2]]])]
     simulate(test, gp, n_experts=4, expert_bytes=[SIZE], budget_bytes=2 * SIZE, cost=FAST)
     assert gp.last_detected == "conversa"
+
+
+def test_detected_profile_without_training_prompts_warms_nothing() -> None:
+    gp = GraphProfile(k=1, detect=True)
+    gp.fit([], 1, 4)
+    test = [run_of([[[2]]], prefill=[[[3]]])]
+    m = simulate(test, gp, n_experts=4, expert_bytes=[SIZE], budget_bytes=2 * SIZE, cost=FAST)
+    assert gp.last_detected is None
+    assert m.summary()["warm_bytes"] == 0
 
 
 def test_oracle_prefetch_hides_everything_when_compute_covers_the_read() -> None:
