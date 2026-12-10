@@ -1,0 +1,40 @@
+{"id": "codigo-001", "task": "codigo", "text": "Write a Python function that merges two sorted lists into one sorted list without using sort(). Explain the time complexity and show two examples."}
+{"id": "codigo-002", "task": "codigo", "text": "Implement a stack-based expression evaluator in Python that handles +, -, *, / and parentheses. Walk through how it evaluates \"3 + 4 * (2 - 1)\"."}
+{"id": "codigo-003", "task": "codigo", "text": "Write a TypeScript function that debounces another function, with proper generic types. Explain when debouncing is better than throttling."}
+{"id": "codigo-004", "task": "codigo", "text": "Write a C function that reverses a singly linked list in place. Include the struct definition and a small main() that tests it."}
+{"id": "codigo-005", "task": "codigo", "text": "Write a SQL query that returns, for each customer, their total spending and their most recent order date, from tables customers(id, name) and orders(id, customer_id, total, created_at). Explain each clause."}
+{"id": "codigo-006", "task": "codigo", "text": "Write a Bash script that finds the ten largest files under a directory given as an argument and prints their sizes in a human-readable form. Explain each command used."}
+{"id": "codigo-007", "task": "codigo", "text": "Here is a Python function with a bug: def avg(xs): return sum(xs) / len(xs) - 1. Find the bug, explain it, and write a corrected version with tests."}
+{"id": "codigo-008", "task": "codigo", "text": "Explain the difference between a process and a thread, then write a short Python example that uses threading and another that uses multiprocessing for the same task."}
+{"id": "codigo-009", "task": "codigo", "text": "Write a Rust function that counts word frequencies in a string and returns the five most common words. Explain how ownership and borrowing work in your code."}
+{"id": "codigo-010", "task": "codigo", "text": "Implement binary search in Java, both iteratively and recursively, and explain the off-by-one errors people commonly make."}
+{"id": "codigo-011", "task": "codigo", "text": "Write a JavaScript function that deep-clones an object, handling arrays, dates and nested objects. Explain why JSON.parse(JSON.stringify(x)) is not enough."}
+{"id": "codigo-012", "task": "codigo", "text": "Design a REST API for a small to-do application: list the endpoints, HTTP methods, request and response bodies, and status codes."}
+{"id": "codigo-013", "task": "codigo", "text": "Write a Python class implementing an LRU cache with get and put in O(1). Explain which data structures you used and why."}
+{"id": "codigo-014", "task": "codigo", "text": "Explain what a race condition is and write a small Go program that has one, then fix it with a mutex."}
+{"id": "codigo-015", "task": "codigo", "text": "Write a Python script that reads a CSV file of sales (date, product, amount) and prints the total per month and per product. Use only the standard library."}
+{"id": "codigo-016", "task": "codigo", "text": "Write a C++ class template for a fixed-size ring buffer with push, pop and size. Explain how you handle the full and empty cases."}
+{"id": "codigo-017", "task": "codigo", "text": "Escreva uma função em Python que valide um CPF brasileiro, calculando os dígitos verificadores. Explique o algoritmo passo a passo."}
+{"id": "codigo-018", "task": "codigo", "text": "Escreva um script em Python que baixe uma página web e conte quantas vezes cada tag HTML aparece, usando apenas a biblioteca padrão. Explique o código."}
+{"id": "codigo-019", "task": "codigo", "text": "Explique o que é injeção de SQL e mostre, em Python com sqlite3, um exemplo vulnerável e a versão corrigida com parâmetros."}
+{"id": "codigo-020", "task": "codigo", "text": "Escreva uma função em TypeScript que agrupe uma lista de objetos por uma chave, com tipos genéricos corretos, e mostre um exemplo de uso."}
+{"id": "codigo-021", "task": "codigo", "text": "Explique a diferença entre git merge e git rebase, com um exemplo de histórico de commits antes e depois de cada um."}
+{"id": "codigo-022", "task": "codigo", "text": "Escreva em C uma função que conte quantos bits estão ligados em um inteiro de 32 bits, de duas formas diferentes, e compare o desempenho delas."}
+{"id": "codigo-023", "task": "codigo", "text": "Escreva uma consulta SQL que encontre os funcionários que ganham mais que a média do seu departamento, nas tabelas funcionarios(id, nome, salario, depto_id) e departamentos(id, nome). Explique a consulta."}
+{"id": "codigo-024", "task": "codigo", "text": "Escreva um programa em Python que resolva o problema das N rainhas para N = 8 por backtracking e explique como a poda funciona."}
+{"id": "codigo-025", "task": "codigo", "text": "Explique o que são closures em JavaScript, com três exemplos práticos, incluindo um contador e um caso comum de erro dentro de um laço."}
+{"id": "codigo-026", "task": "codigo", "text": "Escreva um Dockerfile para uma aplicação Python com FastAPI e explique cada instrução, incluindo como deixar a imagem menor."}
+{"id": "codigo-027", "task": "codigo", "text": "Escreva uma função em Python que transforme números arábicos em algarismos romanos e outra que faça o caminho inverso, com testes."}
+{"id": "codigo-028", "task": "codigo", "text": "Explique como funciona um índice B-tree em bancos de dados e por que ele acelera consultas com WHERE e ORDER BY."}
+{"id": "codigo-029", "task": "codigo", "text": "Escreva em Rust uma função que leia um arquivo linha por linha e devolva as linhas que contêm uma palavra dada, tratando os erros corretamente."}
+{"id": "codigo-030", "task": "codigo", "text": "Explique o padrão de projeto Observer e implemente-o em Python com um exemplo de sistema de notificações."}
+{"id": "codigo-031", "task": "codigo", "text": "Escreva testes unitários com pytest para uma função que calcula o frete de um pedido, cobrindo casos normais, limites e erros."}
+{"id": "codigo-032", "task": "codigo", "text": "Escreva em Bash um script que faça backup de uma pasta para um arquivo .tar.gz com a data no nome e apague backups com mais de sete dias."}
+{"id": "codigo-033", "task": "codigo", "text": "Explique o que é complexidade de tempo O(n log n), usando o merge sort como exemplo, e implemente o merge sort em Python."}
+{"id": "codigo-034", "task": "codigo", "text": "Escreva uma função em Go que percorra um diretório recursivamente e some o tamanho de todos os arquivos, usando goroutines para paralelizar."}
+{"id": "codigo-035", "task": "codigo", "text": "Write a Python generator that yields prime numbers forever, then use it to print the first twenty primes. Explain how generators save memory."}
+{"id": "codigo-036", "task": "codigo", "text": "Explain the CAP theorem with concrete examples of systems that choose consistency or availability during a network partition."}
+{"id": "codigo-037", "task": "codigo", "text": "Write a regular expression that validates an email address reasonably, explain each part, and list cases where regex-based validation fails."}
+{"id": "codigo-038", "task": "codigo", "text": "Write a Python decorator that retries a function up to three times with exponential backoff when it raises an exception. Explain how decorators work."}
+{"id": "codigo-039", "task": "codigo", "text": "Implement Dijkstra's shortest path algorithm in Python using heapq, and run it on a small graph you define."}
+{"id": "codigo-040", "task": "codigo", "text": "Explain what memory leaks look like in a garbage-collected language like Java or JavaScript, and show two code examples that leak."}

@@ -1,0 +1,40 @@
+{"id": "matematica-001", "task": "matematica", "text": "A store sells a jacket for $120 after a 25% discount. What was the original price? Show every step."}
+{"id": "matematica-002", "task": "matematica", "text": "Solve the system of equations 2x + 3y = 13 and x - y = -1, explaining each step."}
+{"id": "matematica-003", "task": "matematica", "text": "Prove that the square root of 2 is irrational."}
+{"id": "matematica-004", "task": "matematica", "text": "A car accelerates from 0 to 100 km/h in 8 seconds. What is its average acceleration in m/s²? Show the unit conversions."}
+{"id": "matematica-005", "task": "matematica", "text": "Find the derivative of f(x) = x³ sin(x) and explain the rule you used."}
+{"id": "matematica-006", "task": "matematica", "text": "How many different ways can 5 books be arranged on a shelf? And if two of them must be together? Explain."}
+{"id": "matematica-007", "task": "matematica", "text": "Compute the integral of x·e^x dx using integration by parts, showing each step."}
+{"id": "matematica-008", "task": "matematica", "text": "A rectangle has a perimeter of 36 cm and an area of 80 cm². Find its sides."}
+{"id": "matematica-009", "task": "matematica", "text": "Explain the Pythagorean theorem and use it to find the diagonal of a 9 by 12 rectangle."}
+{"id": "matematica-010", "task": "matematica", "text": "What is the probability of getting at least one six when rolling a fair die four times? Explain the complement rule."}
+{"id": "matematica-011", "task": "matematica", "text": "Solve the quadratic equation x² - 5x + 6 = 0 by factoring and by the quadratic formula."}
+{"id": "matematica-012", "task": "matematica", "text": "A bank pays 5% annual interest compounded monthly. How much will $1,000 become after 3 years? Show the formula."}
+{"id": "matematica-013", "task": "matematica", "text": "Find the sum of the first 50 positive integers and explain Gauss's trick."}
+{"id": "matematica-014", "task": "matematica", "text": "Explain what a limit is and compute the limit of (x² - 1)/(x - 1) as x approaches 1."}
+{"id": "matematica-015", "task": "matematica", "text": "A water tank is filled by one pipe in 6 hours and by another in 4 hours. How long do both pipes take together?"}
+{"id": "matematica-016", "task": "matematica", "text": "Find the greatest common divisor of 252 and 198 using the Euclidean algorithm, step by step."}
+{"id": "matematica-017", "task": "matematica", "text": "Explain mean, median and mode using the data set 3, 7, 7, 2, 9, 10, 7, 4."}
+{"id": "matematica-018", "task": "matematica", "text": "Prove that the sum of the angles of a triangle is 180 degrees."}
+{"id": "matematica-019", "task": "matematica", "text": "A ladder 10 m long leans against a wall with its foot 6 m from the wall. How high does it reach? Then it slides 1 m further out: how far does the top drop?"}
+{"id": "matematica-020", "task": "matematica", "text": "Convert 0.375 and 0.333... into fractions, explaining the method for repeating decimals."}
+{"id": "matematica-021", "task": "matematica", "text": "Um produto custava R$ 80,00 e teve dois aumentos seguidos de 10%. Qual o preço final? Explique por que não é 20%."}
+{"id": "matematica-022", "task": "matematica", "text": "Resolva a equação 3(x - 2) + 5 = 2x + 7, mostrando cada passo."}
+{"id": "matematica-023", "task": "matematica", "text": "Calcule a área de um círculo de raio 7 cm e o comprimento da sua circunferência, explicando as fórmulas."}
+{"id": "matematica-024", "task": "matematica", "text": "Em uma turma de 30 alunos, 18 gostam de futebol, 12 de vôlei e 5 de ambos. Quantos não gostam de nenhum dos dois? Explique com um diagrama."}
+{"id": "matematica-025", "task": "matematica", "text": "Explique o que são logaritmos e calcule log₂(64) e log₁₀(0,001)."}
+{"id": "matematica-026", "task": "matematica", "text": "Um investimento de R$ 2.000,00 rende 1% ao mês em juros simples. Quanto haverá depois de 18 meses? E com juros compostos?"}
+{"id": "matematica-027", "task": "matematica", "text": "Calcule a média, a variância e o desvio padrão das notas 6, 8, 7, 9 e 10, mostrando cada passo."}
+{"id": "matematica-028", "task": "matematica", "text": "Demonstre que a soma de dois números ímpares é sempre par."}
+{"id": "matematica-029", "task": "matematica", "text": "Uma escada tem 15 degraus de 18 cm de altura cada. Qual a altura total? Se cada degrau tiver 28 cm de profundidade, qual o comprimento da escada na horizontal?"}
+{"id": "matematica-030", "task": "matematica", "text": "Resolva a inequação 2x - 5 > 3x + 1 e represente a solução na reta numérica."}
+{"id": "matematica-031", "task": "matematica", "text": "Quantos anagramas tem a palavra BANANA? Explique o raciocínio com permutações com repetição."}
+{"id": "matematica-032", "task": "matematica", "text": "Calcule o volume e a área da superfície de um cilindro de raio 3 cm e altura 10 cm."}
+{"id": "matematica-033", "task": "matematica", "text": "Explique o que é uma progressão geométrica e encontre o décimo termo de 3, 6, 12, 24..."}
+{"id": "matematica-034", "task": "matematica", "text": "Um carro percorre 240 km com 20 litros de gasolina. Quantos litros gasta para percorrer 600 km? Resolva por regra de três."}
+{"id": "matematica-035", "task": "matematica", "text": "Encontre as raízes da função f(x) = x² - 4x - 5 e o vértice da parábola, explicando o significado de cada um."}
+{"id": "matematica-036", "task": "matematica", "text": "Qual a probabilidade de tirar duas cartas de copas seguidas de um baralho de 52 cartas, sem reposição? Explique."}
+{"id": "matematica-037", "task": "matematica", "text": "Calcule a derivada de f(x) = ln(x² + 1) e explique a regra da cadeia."}
+{"id": "matematica-038", "task": "matematica", "text": "Explique o teorema de Tales com um exemplo numérico envolvendo retas paralelas cortadas por transversais."}
+{"id": "matematica-039", "task": "matematica", "text": "Converta 75 graus para radianos e calcule seno, cosseno e tangente de 30, 45 e 60 graus, explicando de onde vêm os valores."}
+{"id": "matematica-040", "task": "matematica", "text": "Resolva o sistema x + y + z = 6, 2x - y + z = 3 e x + 2y - z = 2 pelo método da substituição."}
