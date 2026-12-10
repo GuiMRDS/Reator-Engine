@@ -76,6 +76,9 @@ def main() -> int:
     ap.add_argument("--probs-out", type=Path, help="also dump router probabilities (validation)")
     ap.add_argument("--min-free-gb", type=float, default=12.0)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument(
+        "--limit", type=int, default=0, help="record at most N of the remaining prompts (0 = all)"
+    )
     a = ap.parse_args()
 
     reasons = busy_reasons(a.min_free_gb)
@@ -138,6 +141,8 @@ def main() -> int:
         skip = set()
 
     todo = [str(i) for i in range(len(prompts)) if i not in skip]
+    if a.limit > 0:
+        todo = todo[: a.limit]
     if not todo:
         print("Nada a gravar: todos os prompts já estão no Trace.")
         return 0
