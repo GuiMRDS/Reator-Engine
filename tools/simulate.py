@@ -1,0 +1,233 @@
+"""Sweep policies x budgets x folds over a Trace and write one CSV row per run.
+
+    uv run python tools/simulate.py TRACE.rtrace --disk docs/data/disco/X-nvme.json \
+        --compute docs/data/calculo/X.json --out docs/data/simulacoes/X.csv
+
+Policies (comma-separated, --policies):
+    lru | belady | belady-bypass | pop | pop50 | oracle
+    graph:<links>:k<K>[:norm][:w]         links = next, skip, token, joined by '+'
+    profile:<links>:k<K>[...]             graph + task profile from the prompt's label
+    profile-detect:<links>:k<K>[...]      graph + task profile detected from the prefill
+Folds: 5, split by prompt, stratified by task (prompt i of a task goes to fold i % 5).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from reator_engine.policies import LRU, Belady, Graph, GraphProfile, OracleNext, Policy, Popularity
+from reator_engine.sim import CostModel, PromptRun, simulate
+from reator_engine.trace import PHASE_DECODE, PHASE_PREFILL, read_trace
+
+DEFAULT_POLICIES = (
+    "lru,belady,belady-bypass,pop,pop50,oracle,"
+    "graph:next:k4,graph:next:k8,graph:next:k16,graph:next:k32,"
+    "graph:skip:k8,graph:token:k8,graph:next:k8:norm,graph:next:k8:w,"
+    "graph:next+token:k8,graph:next+skip+token:k8,"
+    "profile:next:k8,profile-detect:next:k8"
+)
+
+
+def make_policy(spec: str) -> Policy:
+    parts = spec.split(":")
+    head = parts[0]
+    if head == "lru":
+        return LRU()
+    if head == "belady":
+        return Belady()
+    if head == "belady-bypass":
+        return Belady(bypass=True)
+    if head == "pop":
+        return Popularity(1.0)
+    if head == "pop50":
+        return Popularity(0.5)
+    if head == "oracle":
+        return OracleNext()
+    if head in ("graph", "profile", "profile-detect"):
+        links = parts[1].split("+")
+        k = int(next(p for p in parts[2:] if p.startswith("k"))[1:])
+        kw = dict(k=k, links=links, normalized="norm" in parts, weighted="w" in parts)
+        if head == "graph":
+            return Graph(**kw)
+        return GraphProfile(**kw, detect=head == "profile-detect")
+    raise ValueError(f"unknown policy {spec!r}")
+
+
+def prompt_runs(path: Path) -> tuple[dict, list[PromptRun]]:
+    t = read_trace(path)
+    runs = []
+    for p, sl in sorted(t.prompt_slices().items()):
+        ph = t.phase[sl]
+        ex, w = t.experts[sl], t.weights[sl]
+        runs.append(
+            PromptRun(
+                task=t.task_of(p),
+                prefill=ex[ph == PHASE_PREFILL].copy(),
+                decode=ex[ph == PHASE_DECODE].copy(),
+                decode_weights=w[ph == PHASE_DECODE].copy(),
+            )
+        )
+    return t.meta, runs
+
+
+def fold_of(meta: dict, n_folds: int) -> list[int]:
+    seen: dict[str, int] = {}
+    out = []
+    for p in meta["prompts"]:
+        i = seen.get(p["task"], 0)
+        seen[p["task"]] = i + 1
+        out.append(i % n_folds)
+    return out
+
+
+@dataclass(frozen=True)
+class Job:
+    trace: str
+    policy: str
+    budget_pct: float
+    fold: int
+    n_folds: int
+    bandwidth_bps: float
+    compute_s_per_layer: float
+    disk: str
+    pattern: str
+    compute_scale: float
+    prefetch_area: float
+    reset_per_prompt: bool
+
+
+_CACHE: dict[str, tuple[dict, list[PromptRun]]] = {}
+
+
+def run_job(job: Job) -> dict | None:
+    if job.trace not in _CACHE:
+        _CACHE[job.trace] = prompt_runs(Path(job.trace))
+    meta, runs = _CACHE[job.trace]
+    folds = fold_of(meta, job.n_folds)
+    present = list(range(len(runs)))  # prompt_slices order == prompt index order
+    train = [runs[i] for i in present if folds[i] != job.fold]
+    test = [runs[i] for i in present if folds[i] == job.fold]
+    if not test or not train:
+        return None  # a Trace with fewer prompts per task than folds
+    eb = [int(b) for b in meta["expert_bytes"]]
+    n_e = int(meta["n_experts"])
+    routed = sum(eb) * n_e
+    budget = int(routed * job.budget_pct / 100)
+    pol = make_policy(job.policy)
+    pol.fit(train, len(eb), n_e)
+    cost = CostModel(job.bandwidth_bps, job.compute_s_per_layer * job.compute_scale, job.disk)
+    m = simulate(
+        test,
+        pol,
+        n_experts=n_e,
+        expert_bytes=eb,
+        budget_bytes=budget,
+        cost=cost,
+        prefetch_area_fraction=job.prefetch_area,
+        reset_per_prompt=job.reset_per_prompt,
+    )
+    row = {
+        "model": meta["model"]["name"],
+        "trace": Path(job.trace).name,
+        "fold": job.fold,
+        "policy": job.policy,
+        "policy_name": pol.name,
+        "budget_pct": job.budget_pct,
+        "budget_gb": budget / 1e9,
+        "trunk_gb": meta.get("trunk_bytes", 0) / 1e9,
+        "disk": job.disk,
+        "pattern": job.pattern,
+        "bandwidth_mbps": job.bandwidth_bps / 1e6,
+        "compute_ms_per_token": job.compute_s_per_layer * job.compute_scale * len(eb) * 1e3,
+        "compute_scale": job.compute_scale,
+        "prefetch_area": job.prefetch_area,
+        "reset_per_prompt": job.reset_per_prompt,
+        "test_prompts": len(test),
+    }
+    row.update(m.summary())
+    if isinstance(pol, GraphProfile) and pol.detect:
+        row["detected_last"] = pol.last_detected
+    return row
+
+
+def bandwidth_from(disk_json: Path, pattern: str, qd: int) -> tuple[str, float]:
+    d = json.loads(disk_json.read_text(encoding="utf-8"))
+    for r in d["results"]:
+        if r["pattern"] == pattern and r["queue_depth"] == qd:
+            return d["disk_label"], r["mb_per_s"] * 1e6
+    raise SystemExit(f"{disk_json}: no {pattern} result at queue depth {qd}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("trace", type=Path)
+    ap.add_argument("--disk", type=Path, help="disk_bench.py JSON")
+    ap.add_argument("--pattern", default="gguf", choices=["gguf", "contiguous"])
+    ap.add_argument("--qd", type=int, default=8, help="queue depth whose bandwidth to use")
+    ap.add_argument("--assume-disk", help="LABEL:MBPS for a disk this machine lacks (assumption)")
+    ap.add_argument("--compute", type=Path, help="JSON with compute_ms_per_token")
+    ap.add_argument("--compute-ms-per-token", type=float)
+    ap.add_argument("--compute-scales", default="1")
+    ap.add_argument("--budgets", default="5,10,15,20,30,40,50")
+    ap.add_argument("--policies", default=DEFAULT_POLICIES)
+    ap.add_argument("--folds", type=int, default=5)
+    ap.add_argument("--prefetch-area", type=float, default=0.0)
+    ap.add_argument("--reset-per-prompt", action="store_true")
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+
+    if a.assume_disk:
+        label, mbps = a.assume_disk.split(":")
+        disk, bw = f"{label} (suposição)", float(mbps) * 1e6
+    elif a.disk:
+        disk, bw = bandwidth_from(a.disk, a.pattern, a.qd)
+    else:
+        ap.error("--disk or --assume-disk")
+    if a.compute:
+        ms = json.loads(a.compute.read_text(encoding="utf-8"))["compute_ms_per_token"]
+    elif a.compute_ms_per_token:
+        ms = a.compute_ms_per_token
+    else:
+        ap.error("--compute or --compute-ms-per-token")
+    meta = read_trace(a.trace).meta
+    per_layer = ms / 1e3 / int(meta["n_layers"])
+
+    jobs = [
+        Job(
+            str(a.trace), pol, float(b), f, a.folds, bw, per_layer, disk, a.pattern,
+            float(sc), a.prefetch_area, a.reset_per_prompt,
+        )
+        for pol in a.policies.split(",")
+        for b in a.budgets.split(",")
+        for sc in a.compute_scales.split(",")
+        for f in range(a.folds)
+    ]  # fmt: skip
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with ProcessPoolExecutor(max_workers=a.jobs) as ex:
+        for i, row in enumerate(ex.map(run_job, jobs, chunksize=1), 1):
+            if row is not None:
+                rows.append(row)
+            if i % 10 == 0 or i == len(jobs):
+                print(f"{i}/{len(jobs)} simulações", flush=True)
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    with a.out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+    cmd = a.out.with_suffix(".command.txt")
+    cmd.write_text("uv run python " + " ".join(sys.argv) + "\n", encoding="utf-8")
+    print(f"{len(rows)} linhas em {a.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
