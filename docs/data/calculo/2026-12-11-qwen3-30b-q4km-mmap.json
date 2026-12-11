@@ -1,0 +1,35 @@
+{
+  "label": "qwen3-30b-q4km-mmap",
+  "model_file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+  "model_bytes": 18632183808,
+  "machine": "referência (AGENTS.md), só CPU",
+  "threads": 6,
+  "tokens_per_run": 128,
+  "prompt": "Explain, step by step, how a hash table handles collisions, and compare chaining with open addressing.",
+  "runs": [
+    {
+      "decode_ms_per_token": 282.65,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 1665.85,
+      "wall_s": 126.34440739999991,
+      "disk_read_bytes_all_disks": 35895193600,
+      "free_ram_gb_before": 11.205947875976562
+    },
+    {
+      "decode_ms_per_token": 302.08,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 2054.97,
+      "wall_s": 162.5362234000022,
+      "disk_read_bytes_all_disks": 39500976640,
+      "free_ram_gb_before": 11.282569885253906
+    }
+  ],
+  "compute_ms_per_token": 282.65,
+  "compute_is_upper_bound": true,
+  "compute_note": "LIMITE SUPERIOR: nenhuma execução rodou só da memória (o modelo não cabe na RAM livre e o llama.cpp relê o arquivo inteiro ao carregar no Windows); o tempo inclui leituras do disco. Menor tempo entre as execuções.",
+  "first_run_ms_per_token": 282.65,
+  "first_run_note": "primeira execução: llama.cpp com mmap, pesos vindos do disco",
+  "disk": "D:\\",
+  "command": "uv run python tools/measure_compute.py --model D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf --label qwen3-30b-q4km-mmap -n 128 --runs 2 --out docs/data/calculo/2026-12-11-qwen3-30b-q4km-mmap.json",
+  "created": "2026-12-11T22:44:50+00:00"
+}
