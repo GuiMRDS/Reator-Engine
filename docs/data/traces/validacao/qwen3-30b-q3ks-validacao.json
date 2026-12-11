@@ -1,0 +1,17 @@
+{
+  "trace": "qwen3-30b-q3ks-validacao.rtrace",
+  "rows": 774,
+  "layers": 48,
+  "top_k": 8,
+  "distinct_experts_ok": true,
+  "topk_matches_probs_rows": 1.0,
+  "chosen_are_at_least_kth": true,
+  "weights_max_err_raw": 0.44982925057411194,
+  "weights_max_err_normalized": 1.1920928955078125e-07,
+  "weights_mode": "normalized",
+  "weights_ok": true,
+  "uniform_usage_layers": 0,
+  "usage_cv_mean": 1.000934724221679,
+  "reference": [],
+  "ok": true
+}

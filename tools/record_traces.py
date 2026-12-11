@@ -58,7 +58,10 @@ def done_lines(out: Path) -> list[dict]:
     p = Path(str(out) + ".done")
     if not p.exists():
         return []
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    # A generation cut at --max-new can end in half a UTF-8 character; that text is only
+    # a reference, so a broken byte must not stop the queue.
+    text = p.read_bytes().decode("utf-8", errors="replace")
+    return [json.loads(x) for x in text.splitlines() if x.strip()]
 
 
 def main() -> int:
