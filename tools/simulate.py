@@ -103,6 +103,10 @@ class Job:
     reset_per_prompt: bool
 
 
+def job_key(job: Job) -> tuple:
+    return (job.policy, job.budget_pct, job.fold, job.compute_scale)
+
+
 _CACHE: dict[str, tuple[dict, list[PromptRun]]] = {}
 
 
@@ -211,13 +215,31 @@ def main() -> int:
         for f in range(a.folds)
     ]  # fmt: skip
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    rows = []
-    with ProcessPoolExecutor(max_workers=a.jobs) as ex:
-        for i, row in enumerate(ex.map(run_job, jobs, chunksize=1), 1):
+    # Each finished job is appended to a partial file, so a run that is stopped (or a
+    # machine that is switched off) resumes where it was instead of starting over.
+    partial = a.out.with_suffix(".partial.jsonl")
+    rows: list[dict] = []
+    done: set[tuple] = set()
+    if partial.exists():
+        for line in partial.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                done.add(tuple(rec["job"]))
+                if rec["row"] is not None:
+                    rows.append(rec["row"])
+        print(f"Retomando: {len(done)} simulações já feitas.", flush=True)
+    todo = [j for j in jobs if job_key(j) not in done]
+    with ProcessPoolExecutor(max_workers=a.jobs) as ex, partial.open("a", encoding="utf-8") as pf:
+        for i, (job, row) in enumerate(
+            zip(todo, ex.map(run_job, todo, chunksize=1), strict=True), 1
+        ):
+            pf.write(json.dumps({"job": list(job_key(job)), "row": row}) + "\n")
+            pf.flush()
             if row is not None:
                 rows.append(row)
-            if i % 10 == 0 or i == len(jobs):
-                print(f"{i}/{len(jobs)} simulações", flush=True)
+            n = len(done) + i
+            if n % 10 == 0 or i == len(todo):
+                print(f"{n}/{len(jobs)} simulações", flush=True)
     keys = list(dict.fromkeys(k for r in rows for k in r))
     with a.out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys)
@@ -225,6 +247,7 @@ def main() -> int:
         w.writerows(rows)
     cmd = a.out.with_suffix(".command.txt")
     cmd.write_text("uv run python " + " ".join(sys.argv) + "\n", encoding="utf-8")
+    partial.unlink()
     print(f"{len(rows)} linhas em {a.out}")
     return 0
 
