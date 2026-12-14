@@ -1,0 +1,34 @@
+{
+  "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+  "scratch": "C:\\Users\\Guilherme\\reator-mmap.tmp",
+  "file_bytes": 4294967296,
+  "method": "mmap read-only, one byte touched per 4 KiB page of the 3 tensors per Expert",
+  "results": [
+    {
+      "processes": 1,
+      "experts": 300,
+      "warm_experts": 0,
+      "bytes": 854654976,
+      "seconds": 8.509482099994784,
+      "mb_per_s_all": 100.43560418330556,
+      "expert_ms_cold_mean": 24.212969332923723,
+      "expert_ms_cold_p50": 21.714100003009662,
+      "mb_per_s_cold_one_process": 117.65801545563683,
+      "free_ram_gb_before": 4.838863372802734
+    },
+    {
+      "processes": 6,
+      "experts": 300,
+      "warm_experts": 0,
+      "bytes": 861548544,
+      "seconds": 3.9260056000057375,
+      "mb_per_s_all": 219.44659070245365,
+      "expert_ms_cold_mean": 57.10234633273406,
+      "expert_ms_cold_p50": 55.55010000534821,
+      "mb_per_s_cold_one_process": 50.29265283191554,
+      "free_ram_gb_before": 5.526432037353516
+    }
+  ],
+  "command": "uv run python tools/mmap_bench.py --gguf D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf --scratch C:/Users/Guilherme/reator-mmap.tmp --scratch-gb 4 --experts 300 --out docs/data/disco/2026-12-14-mmap-sata-qwen3-30b-q4km.json",
+  "created": "2026-12-14T21:19:18+00:00"
+}

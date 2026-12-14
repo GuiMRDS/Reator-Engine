@@ -225,6 +225,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("trace", type=Path)
     ap.add_argument("--disk", type=Path, help="disk_bench.py JSON")
+    ap.add_argument(
+        "--mmap",
+        type=Path,
+        help="mmap_bench.py JSON: reads at the page-fault speed of 6 processes (Phase 1.5)",
+    )
     ap.add_argument("--pattern", default="gguf", choices=["gguf", "contiguous"])
     ap.add_argument("--qd", type=int, default=8, help="queue depth whose bandwidth to use")
     ap.add_argument("--assume-disk", help="LABEL:MBPS for a disk this machine lacks (assumption)")
@@ -240,13 +245,18 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
 
-    if a.assume_disk:
+    if a.mmap:
+        d = json.loads(a.mmap.read_text(encoding="utf-8"))
+        r = next(r for r in d["results"] if r["processes"] == 6)
+        where = "sata" if d.get("scratch") else "nvme"
+        disk, bw = f"mmap-{where}", r["mb_per_s_all"] * 1e6
+    elif a.assume_disk:
         label, mbps = a.assume_disk.split(":")
         disk, bw = f"{label} (suposição)", float(mbps) * 1e6
     elif a.disk:
         disk, bw = bandwidth_from(a.disk, a.pattern, a.qd)
     else:
-        ap.error("--disk or --assume-disk")
+        ap.error("--disk, --mmap or --assume-disk")
     if a.compute:
         ms = json.loads(a.compute.read_text(encoding="utf-8"))["compute_ms_per_token"]
     elif a.compute_ms_per_token:

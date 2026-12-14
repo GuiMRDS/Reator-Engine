@@ -10,13 +10,19 @@ the 3 tensors (gate, up, down) of random Experts, in 1 process or in N processes
 Expert. Experts are drawn at random from a file larger than the free RAM, so most are cold.
 An Expert that comes back in under 0.2 ms was already cached; those are counted and left
 out of the cold numbers.
+
+--scratch FILE --like X.gguf tests another disk (the SATA, which cannot hold the model): it
+writes a temporary file with unbuffered writes (so none of it sits in the system cache),
+maps it, touches Expert-sized ranges with X's sizes at random aligned places, and deletes it.
 """
 
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import mmap
+import os
 import random
 import statistics
 import sys
@@ -32,6 +38,37 @@ from reator_engine.gguf_sizes import read_layout
 
 PAGE = 4096
 WARM_S = 0.0002
+GB = 1 << 30
+
+
+def write_unbuffered(path: Path, size: int) -> None:
+    """Fill `path` with random bytes, bypassing the Windows file cache."""
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                wintypes.HANDLE]  # fmt: skip
+    k32.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+                              ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]  # fmt: skip
+    k32.VirtualAlloc.restype = ctypes.c_void_p
+    k32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD,
+                                 wintypes.DWORD]  # fmt: skip
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    chunk = 64 << 20
+    h = k32.CreateFileW(str(path), 0x40000000, 0, None, 2, 0x20000000 | 0x80000000, None)
+    if h in (None, wintypes.HANDLE(-1).value):
+        raise OSError(ctypes.get_last_error(), f"cannot create {path}")
+    buf = k32.VirtualAlloc(None, chunk, 0x3000, 0x04)
+    ctypes.memmove(buf, os.urandom(chunk), chunk)
+    done = wintypes.DWORD(0)
+    try:
+        for _ in range(size // chunk):
+            if not k32.WriteFile(h, buf, chunk, ctypes.byref(done), None):
+                raise OSError(ctypes.get_last_error(), "WriteFile")
+    finally:
+        k32.CloseHandle(h)
 
 
 def touch(args: tuple[str, list[list[tuple[int, int]]]]) -> list[tuple[int, float]]:
@@ -56,7 +93,9 @@ def touch(args: tuple[str, list[list[tuple[int, int]]]]) -> list[tuple[int, floa
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--gguf", type=Path, required=True)
+    ap.add_argument("--gguf", type=Path, required=True, help="model (or, with --scratch, sizes)")
+    ap.add_argument("--scratch", type=Path, help="temporary file on another disk to test")
+    ap.add_argument("--scratch-gb", type=float, default=4.0)
     ap.add_argument("--experts", type=int, default=600, help="Experts per process count")
     ap.add_argument("--procs", default="1,6")
     ap.add_argument("--seed", type=int, default=11)
@@ -66,6 +105,12 @@ def main() -> int:
     lay = read_layout(a.gguf)
     rng = random.Random(a.seed)
     used: set[tuple[int, int]] = set()
+    target = a.gguf
+    size = 0
+    if a.scratch:
+        size = int(a.scratch_gb * GB)
+        write_unbuffered(a.scratch, size)
+        target = a.scratch
 
     def draw(n: int) -> list[list[tuple[int, int]]]:
         jobs = []
@@ -75,7 +120,10 @@ def main() -> int:
             if (layer, e) in used:
                 continue
             used.add((layer, e))
-            jobs.append([p.range_of(e) for p in lay.parts[layer]])
+            parts = [p.range_of(e) for p in lay.parts[layer]]
+            if a.scratch:  # same sizes, random aligned places in the scratch file
+                parts = [(rng.randrange(0, (size - n) // PAGE) * PAGE, n) for _, n in parts]
+            jobs.append(parts)
         return jobs
 
     results = []
@@ -85,7 +133,7 @@ def main() -> int:
         free = psutil.virtual_memory().available
         t0 = time.perf_counter()
         with ProcessPoolExecutor(max_workers=procs) as ex:
-            per = [x for part in ex.map(touch, [(str(a.gguf), c) for c in chunks]) for x in part]
+            per = [x for part in ex.map(touch, [(str(target), c) for c in chunks]) for x in part]
         wall = time.perf_counter() - t0
         cold = [(n, s) for n, s in per if s >= WARM_S]
         cold_bytes = sum(n for n, _ in cold)
@@ -109,9 +157,12 @@ def main() -> int:
             f"{r['expert_ms_cold_mean'] or 0:.2f} ms por Expert frio, "
             f"{r['warm_experts']} já em cache"
         )
+    if a.scratch:
+        a.scratch.unlink()
     res = {
         "file": a.gguf.name,
-        "file_bytes": a.gguf.stat().st_size,
+        "scratch": str(a.scratch) if a.scratch else None,
+        "file_bytes": size or a.gguf.stat().st_size,
         "method": "mmap read-only, one byte touched per 4 KiB page of the 3 tensors per Expert",
         "results": results,
         "command": "uv run python " + " ".join(sys.argv),
