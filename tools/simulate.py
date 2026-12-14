@@ -8,6 +8,15 @@ Policies (comma-separated, --policies):
     graph:<links>:k<K>[:norm][:w]         links = next, skip, token, joined by '+'
     profile:<links>:k<K>[...]             graph + task profile from the prompt's label
     profile-detect:<links>:k<K>[...]      graph + task profile detected from the prefill
+  Phase 1.5 cache policies (docs/PLANO-fase-1-5.md):
+    lfu-decay:h<H> | lfu-decay:tune       H = half-life in tokens (tune: 8, 32, 128)
+    arc
+    per-layer:<fixed|prop>:<lru|lfu>
+    cycle
+    graph-evict:w<W> | graph-evict:tune   W = weight of the training frequency (0.1, 0.2, 0.4)
+    graph-cycle:w<W> | graph-cycle:tune
+  A ':tune' policy picks its parameter by simulating a quarter of the fold's training
+  prompts (same budget, disk and compute) and is then measured on the test prompts.
 Folds: 5, split by prompt, stratified by task (prompt i of a task goes to fold i % 5).
 """
 
@@ -22,6 +31,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from reator_engine.cache_policies import ARC, CycleAware, GraphEvict, LFUDecay, PerLayer
 from reator_engine.policies import LRU, Belady, Graph, GraphProfile, OracleNext, Policy, Popularity
 from reator_engine.sim import CostModel, PromptRun, simulate
 from reator_engine.trace import PHASE_DECODE, PHASE_PREFILL, read_trace
@@ -35,9 +45,34 @@ DEFAULT_POLICIES = (
 )
 
 
+TUNE_GRID = {
+    "lfu-decay": ["h8", "h32", "h128"],
+    "graph-evict": ["w0.1", "w0.2", "w0.4"],
+    "graph-cycle": ["w0.1", "w0.2", "w0.4"],
+}
+
+
+def candidates(spec: str) -> list[str]:
+    """The specs a ':tune' policy chooses from (just the spec itself otherwise)."""
+    head, _, rest = spec.partition(":")
+    if rest == "tune":
+        return [f"{head}:{v}" for v in TUNE_GRID[head]]
+    return [spec]
+
+
 def make_policy(spec: str) -> Policy:
     parts = spec.split(":")
     head = parts[0]
+    if head == "lfu-decay":
+        return LFUDecay(float(parts[1][1:]))
+    if head == "arc":
+        return ARC()
+    if head == "per-layer":
+        return PerLayer(split=parts[1], inner=parts[2])
+    if head == "cycle":
+        return CycleAware()
+    if head in ("graph-evict", "graph-cycle"):
+        return GraphEvict(w=float(parts[1][1:]), cycle=head == "graph-cycle")
     if head == "lru":
         return LRU()
     if head == "belady":
@@ -124,25 +159,42 @@ def run_job(job: Job) -> dict | None:
     n_e = int(meta["n_experts"])
     routed = sum(eb) * n_e
     budget = int(routed * job.budget_pct / 100)
-    pol = make_policy(job.policy)
-    pol.fit(train, len(eb), n_e)
     cost = CostModel(job.bandwidth_bps, job.compute_s_per_layer * job.compute_scale, job.disk)
-    m = simulate(
-        test,
-        pol,
-        n_experts=n_e,
-        expert_bytes=eb,
-        budget_bytes=budget,
-        cost=cost,
-        prefetch_area_fraction=job.prefetch_area,
-        reset_per_prompt=job.reset_per_prompt,
-    )
+
+    def run(spec: str, prompts: list[PromptRun]):
+        pol = make_policy(spec)
+        pol.fit(train, len(eb), n_e)
+        m = simulate(
+            prompts,
+            pol,
+            n_experts=n_e,
+            expert_bytes=eb,
+            budget_bytes=budget,
+            cost=cost,
+            prefetch_area_fraction=job.prefetch_area,
+            reset_per_prompt=job.reset_per_prompt,
+        )
+        return pol, m
+
+    specs = candidates(job.policy)
+    chosen = specs[0]
+    if len(specs) > 1:  # tuned on training prompts only, never on the test fold
+        seen: dict[str, int] = {}
+        tune = []
+        for r in train:
+            i = seen.get(r.task, 0)
+            seen[r.task] = i + 1
+            if i % 4 == 0:
+                tune.append(r)
+        chosen = min(specs, key=lambda sp: run(sp, tune)[1].summary()["seconds_per_token"])
+    pol, m = run(chosen, test)
     row = {
         "model": meta["model"]["name"],
         "trace": Path(job.trace).name,
         "fold": job.fold,
         "policy": job.policy,
         "policy_name": pol.name,
+        "tuned_spec": chosen,
         "budget_pct": job.budget_pct,
         "budget_gb": budget / 1e9,
         "trunk_gb": meta.get("trunk_bytes", 0) / 1e9,

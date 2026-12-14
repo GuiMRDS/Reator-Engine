@@ -183,6 +183,13 @@ def simulate(
     admit_misses = policy.admits_misses
 
     belady = policy.eviction == "belady"
+    custom = policy.eviction == "custom"  # the policy picks its own victims (Phase 1.5)
+    protected: set[int] = set()  # keys the current step uses: never evicted during it
+    used_layer = [0] * L
+    caps = None
+    if custom:
+        policy.reset_cache(L, n_experts, size_of)
+        caps = policy.layer_caps(budget_bytes - pf_cap - pinned_bytes, size_of, L, n_experts)
     next_use: dict[int, int] = {}
     heap: list[tuple[int, int]] = []
     pos_in: list[int] = [0]
@@ -205,7 +212,16 @@ def simulate(
     def is_resident(k: int) -> bool:
         return k in pinned or k in main or k in area
 
-    def evict_one(store: OrderedDict, which: int) -> bool:
+    def can_evict(k: int) -> bool:
+        return k in main and k not in protected and ready.get(k, 0.0) <= now
+
+    def evict_one(store: OrderedDict, which: int, need_layer: int | None = None) -> bool:
+        if custom and store is main:
+            k = policy.victim(can_evict, need_layer)
+            if k is None:
+                return False
+            _drop(k, main, 0)
+            return True
         if belady and store is main:
             busy = []  # live entries whose bytes are still arriving: not evictable yet
             found = False
@@ -231,24 +247,41 @@ def simulate(
     def _drop(k: int, store: OrderedDict, which: int) -> None:
         del store[k]
         used_bytes[which] -= size_of[k]
+        if which == 0:
+            used_layer[k // n_experts] -= size_of[k]
+            if custom:
+                policy.on_evict(k)
         ready.pop(k, None)
         if from_pf.pop(k, False) and measuring:
             m.prefetch_wasted_bytes += size_of[k]
 
-    def make_room(store: OrderedDict, which: int, cap: int, size: int) -> bool:
+    def make_room(
+        store: OrderedDict, which: int, cap: int, size: int, layer: int | None = None
+    ) -> bool:
+        if which == 0 and caps is not None and layer is not None:
+            while used_layer[layer] + size > caps[layer]:
+                if not evict_one(store, which, layer):
+                    return False
         while used_bytes[which] + size > cap:
             if not evict_one(store, which):
                 return False
         return True
 
-    def insert(k: int, store: OrderedDict, which: int) -> None:
+    def insert(k: int, store: OrderedDict, which: int, prefetch: bool = False) -> None:
         store[k] = None
         used_bytes[which] += size_of[k]
+        if which == 0:
+            used_layer[k // n_experts] += size_of[k]
+            if custom:
+                policy.on_insert(k, prefetch)
 
     def reset() -> None:
         main.clear()
         area.clear()
         used_bytes[0] = used_bytes[1] = 0
+        used_layer[:] = [0] * L
+        if custom:
+            policy.reset_cache(L, n_experts, size_of)
         ready.clear()
         from_pf.clear()
         heap.clear()
@@ -260,17 +293,15 @@ def simulate(
         for k, _, _, deadline in disk.pending():
             if deadline < step and ready.get(k) == float("inf"):
                 store, which = (main, 0) if k in main else (area, 1)
-                del store[k]
-                used_bytes[which] -= size_of[k]
-                ready.pop(k, None)
                 from_pf.pop(k, None)
+                _drop(k, store, which)
                 m.prefetch_cancelled += 1
 
     def warm(keys: list[int]) -> None:
         for k in keys:
             if is_resident(k):
                 continue
-            if not make_room(main, 0, main_cap - pinned_bytes, size_of[k]):
+            if not make_room(main, 0, main_cap - pinned_bytes, size_of[k], k // n_experts):
                 break
             insert(k, main, 0)
             ready[k] = 0.0
@@ -291,6 +322,8 @@ def simulate(
             for t in range(rows.shape[0]):
                 for layer in range(L):
                     chosen = rows[t, layer]
+                    policy.observe(layer, chosen, t, phase, step)
+                    protected = {layer * n_experts + int(e) for e in chosen}
                     cancel_stale(step)
                     for k in disk.advance(now, ready):
                         m.prefetch_issued += 1
@@ -319,6 +352,8 @@ def simulate(
                             wait_until = max(wait_until, r)
                             continue
                         store = main if k in main else area if k in area else None
+                        if custom:
+                            policy.on_access(k, store is main)
                         if store is not None:
                             r = ready.get(k, float("inf"))
                             if r == float("inf"):  # queued pre-load, not started: a miss
@@ -342,7 +377,7 @@ def simulate(
                             from_pf.pop(k, None)
                             wait_until = max(wait_until, r)
                             if store is area:  # promote into the main cache if it fits
-                                if make_room(main, 0, main_cap - pinned_bytes, size_of[k]):
+                                if make_room(main, 0, main_cap - pinned_bytes, size_of[k], layer):
                                     del area[k]
                                     used_bytes[1] -= size_of[k]
                                     insert(k, main, 0)
@@ -374,7 +409,7 @@ def simulate(
                                 heapq.heappop(heap)
                             if heap and -heap[0][0] < nu:
                                 continue  # everything cached is needed sooner: don't cache
-                        if make_room(main, 0, main_cap - pinned_bytes, size_of[k]):
+                        if make_room(main, 0, main_cap - pinned_bytes, size_of[k], layer):
                             insert(k, main, 0)
                             ready[k] = r
                             if belady:
@@ -394,11 +429,13 @@ def simulate(
                             ok = make_room(area, 1, pf_cap, size_of[k])
                             store, which = area, 1
                         else:
-                            ok = make_room(main, 0, main_cap - pinned_bytes, size_of[k])
+                            ok = make_room(
+                                main, 0, main_cap - pinned_bytes, size_of[k], k // n_experts
+                            )
                             store, which = main, 0
                         if not ok:
                             break
-                        insert(k, store, which)
+                        insert(k, store, which, prefetch=True)
                         ready[k] = float("inf")
                         from_pf[k] = True
                         dist = (k // n_experts - layer) % L or L
