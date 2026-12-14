@@ -112,6 +112,15 @@ O modelo é o Qwen3-30B-A3B, com o cálculo limpo da Parte 1 e o simulador calib
 
 **Se passar**, a política é a base da Fase 2. **Se não passar**, o relatório diz para onde os dados apontam (por exemplo quantização mais agressiva dos Experts raros, ou decodificação especulativa) antes de qualquer motor.
 
+## Mudanças decididas depois
+
+| Data | Decisão |
+|---|---|
+| 14/12/2026 | **Política 4, desvio aprovado:** o intervalo estimado entre usos de um Expert nunca fica menor que o tempo já passado desde o seu último uso. Sem isso, um Expert parado há muito tempo guarda um intervalo curto e velho e nunca é descartado. A ideia da política não muda. |
+| 14/12/2026 | **Tabela "quanto cada fonte prevê"** no RESULTADOS: acerto dos 8 Experts do próximo token por repetição do token anterior, grafo (entre tokens, entre camadas e os dois), frequência e combinações, em cada uma das 5 partes. |
+| 14/12/2026 | **Hipótese exploratória, fora do critério** (o critério acima não muda): o gargalo do llama.cpp com modelo maior que a RAM pode ser **o jeito de ler**, e não o que ler. O mmap com falhas de página mediu ~436 MB/s (1 processo) e ~1.158 MB/s (6 em paralelo); a leitura direta mediu ~3.400 MB/s. Teste: o mesmo trace do Qwen3-30B, com **LRU nos dois casos**, mudando só a leitura: (a) mmap com falhas de página (valores medidos), (b) leitura direta em lotes alinhados e ordenados pela posição no disco. Orçamentos de 5 % a 50 %, NVMe e SATA, com o cálculo limpo. A leitura direta é medida de novo com os Experts reais do GGUF (`FILE_FLAG_NO_BUFFERING`), e o mmap também no SATA. Se (b) ganhar mais de ~30 % de tempo por token sobre (a), um **leitor próprio de Experts para o llama.cpp** (com ou sem previsão) vira a principal candidata para a Fase 2. |
+| 14/12/2026 | **Calibração:** quando o cálculo limpo sair, dizer qual das duas explicações pesa mais para os 282,6 ms (Q4_K_M) contra os 158 ms (Q3_K_S): a leitura lenta por mmap (inclusive o primeiro prompt com o cache frio, logo depois de carregar) ou o cálculo do Q4_K_M custando mais que a proporção de tamanho. |
+
 ## Pull requests (empilhados)
 
 1. `docs`: RESULTADOS da Fase 1, ADR 0001 e este plano.
