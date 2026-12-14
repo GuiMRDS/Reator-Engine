@@ -38,6 +38,9 @@ class Policy:
     def start_prompt(self, task: str) -> None:
         pass
 
+    def observe(self, layer: int, chosen: np.ndarray, t: int, phase: str, step: int) -> None:
+        """Called at the start of every (token, layer) step, once the router has chosen."""
+
     def prefetch(
         self, layer: int, chosen: np.ndarray, t: int, weights: np.ndarray, phase: str
     ) -> Iterable[int]:
