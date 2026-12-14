@@ -12,8 +12,9 @@ of the k found (recall@k). Sources use only the past and the training prompts:
   graph token         mean over a chosen at (l, t) of P(e at l, t+1 | a)
   graph next          mean over a chosen at (l-1, t+1) of P(e at l | a), same token
   graph token+next    the mean of the two
-  previous + graph    half previous-token indicator, half graph token+next
-  previous + freq     half previous-token indicator, half frequency
+  previous + graph    graph token+next + a * [e was chosen on token t], a = 0.1 or 0.3
+  previous + freq     frequency + a * [e was chosen on token t], a = 0.1 or 0.3
+(with a large a the previous token's k Experts always win and the mix equals "previous")
 
 Measured on each of the 5 folds (graph and frequency trained on the other 4).
 """
@@ -40,8 +41,10 @@ SOURCES = (
     "graph token",
     "graph next",
     "graph token+next",
-    "previous + graph",
-    "previous + freq",
+    "previous 0.1 + graph",
+    "previous 0.3 + graph",
+    "previous 0.1 + freq",
+    "previous 0.3 + freq",
 )
 
 
@@ -71,8 +74,10 @@ def recall_fold(train, test, L: int, E: int) -> dict[str, float]:
                     "graph token": tok,
                     "graph next": nxt,
                     "graph token+next": both,
-                    "previous + graph": 0.5 * prev + 0.5 * both,
-                    "previous + freq": 0.5 * prev + 0.5 * freq,
+                    "previous 0.1 + graph": both + 0.1 * prev,
+                    "previous 0.3 + graph": both + 0.3 * prev,
+                    "previous 0.1 + freq": freq + 0.1 * prev,
+                    "previous 0.3 + freq": freq + 0.3 * prev,
                 }
                 for name, s in scores.items():
                     top = np.argpartition(-s, k)[:k]

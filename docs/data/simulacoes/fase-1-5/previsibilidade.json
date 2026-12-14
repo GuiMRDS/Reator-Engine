@@ -8,8 +8,10 @@
       "graph token": 0.40494102328431375,
       "graph next": 0.49592090482026147,
       "graph token+next": 0.4872536254084967,
-      "previous + graph": 0.4612357026143791,
-      "previous + freq": 0.4612357026143791
+      "previous 0.1 + graph": 0.5231150428921568,
+      "previous 0.3 + graph": 0.46826976102941176,
+      "previous 0.1 + freq": 0.3263013174019608,
+      "previous 0.3 + freq": 0.4460702614379085
     },
     {
       "previous token": 0.47093086192810457,
@@ -17,8 +19,10 @@
       "graph token": 0.41084941789215684,
       "graph next": 0.4994268280228758,
       "graph token+next": 0.49107536764705884,
-      "previous + graph": 0.47093086192810457,
-      "previous + freq": 0.47093086192810457
+      "previous 0.1 + graph": 0.5297449448529412,
+      "previous 0.3 + graph": 0.478100745506536,
+      "previous 0.1 + freq": 0.32622702205882353,
+      "previous 0.3 + freq": 0.4557531658496732
     },
     {
       "previous token": 0.4723562602124183,
@@ -26,8 +30,10 @@
       "graph token": 0.4285820057189543,
       "graph next": 0.5139930555555555,
       "graph token+next": 0.5070583129084967,
-      "previous + graph": 0.4723562602124183,
-      "previous + freq": 0.4723562602124183
+      "previous 0.1 + graph": 0.5389236111111111,
+      "previous 0.3 + graph": 0.47976434844771243,
+      "previous 0.1 + freq": 0.3532840584150327,
+      "previous 0.3 + freq": 0.45915977328431373
     },
     {
       "previous token": 0.4692767577481042,
@@ -35,8 +41,10 @@
       "graph token": 0.4034552217276624,
       "graph next": 0.4905018752060666,
       "graph token+next": 0.48237100230794594,
-      "previous + graph": 0.4692767577481042,
-      "previous + freq": 0.4692767577481042
+      "previous 0.1 + graph": 0.5237195536597429,
+      "previous 0.3 + graph": 0.47589149563138805,
+      "previous 0.1 + freq": 0.3102399645565447,
+      "previous 0.3 + freq": 0.4533073689416419
     },
     {
       "previous token": 0.4772924325980392,
@@ -44,8 +52,10 @@
       "graph token": 0.4295820567810458,
       "graph next": 0.5161136642156863,
       "graph token+next": 0.5088722937091503,
-      "previous + graph": 0.4772924325980392,
-      "previous + freq": 0.4772924325980392
+      "previous 0.1 + graph": 0.5396650326797385,
+      "previous 0.3 + graph": 0.48401016135620917,
+      "previous 0.1 + freq": 0.3528354779411765,
+      "previous 0.3 + freq": 0.46189772263071893
     }
   ],
   "summary": {
@@ -69,15 +79,23 @@
       "mean": 0.4953261203962297,
       "std": 0.01196047983476741
     },
-    "previous + graph": {
-      "mean": 0.47021840302020906,
-      "std": 0.00584584313715977
+    "previous 0.1 + graph": {
+      "mean": 0.5310336370391381,
+      "std": 0.00797830430068161
     },
-    "previous + freq": {
-      "mean": 0.47021840302020906,
-      "std": 0.00584584313715977
+    "previous 0.3 + graph": {
+      "mean": 0.47720730239425146,
+      "std": 0.005814348808252629
+    },
+    "previous 0.1 + freq": {
+      "mean": 0.3337775680747076,
+      "std": 0.0187791835719342
+    },
+    "previous 0.3 + freq": {
+      "mean": 0.4552376584288512,
+      "std": 0.006078083026484136
     }
   },
   "command": "uv run python tools/predictability.py D:/reator-engine-data/traces/qwen3-30b-q3ks.rtrace --out docs/data/simulacoes/fase-1-5/previsibilidade.json",
-  "created": "2026-12-14T22:03:52+00:00"
+  "created": "2026-12-14T22:24:24+00:00"
 }
