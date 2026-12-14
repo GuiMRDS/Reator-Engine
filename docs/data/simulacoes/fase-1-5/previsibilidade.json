@@ -1,0 +1,83 @@
+{
+  "trace": "qwen3-30b-q3ks.rtrace",
+  "metric": "recall@k of the next token's Experts, every layer, decode only",
+  "per_fold": [
+    {
+      "previous token": 0.4612357026143791,
+      "frequency": 0.19949142156862745,
+      "graph token": 0.40494102328431375,
+      "graph next": 0.49592090482026147,
+      "graph token+next": 0.4872536254084967,
+      "previous + graph": 0.4612357026143791,
+      "previous + freq": 0.4612357026143791
+    },
+    {
+      "previous token": 0.47093086192810457,
+      "frequency": 0.19741140727124182,
+      "graph token": 0.41084941789215684,
+      "graph next": 0.4994268280228758,
+      "graph token+next": 0.49107536764705884,
+      "previous + graph": 0.47093086192810457,
+      "previous + freq": 0.47093086192810457
+    },
+    {
+      "previous token": 0.4723562602124183,
+      "frequency": 0.21820669934640524,
+      "graph token": 0.4285820057189543,
+      "graph next": 0.5139930555555555,
+      "graph token+next": 0.5070583129084967,
+      "previous + graph": 0.4723562602124183,
+      "previous + freq": 0.4723562602124183
+    },
+    {
+      "previous token": 0.4692767577481042,
+      "frequency": 0.18810892680514343,
+      "graph token": 0.4034552217276624,
+      "graph next": 0.4905018752060666,
+      "graph token+next": 0.48237100230794594,
+      "previous + graph": 0.4692767577481042,
+      "previous + freq": 0.4692767577481042
+    },
+    {
+      "previous token": 0.4772924325980392,
+      "frequency": 0.2126654411764706,
+      "graph token": 0.4295820567810458,
+      "graph next": 0.5161136642156863,
+      "graph token+next": 0.5088722937091503,
+      "previous + graph": 0.4772924325980392,
+      "previous + freq": 0.4772924325980392
+    }
+  ],
+  "summary": {
+    "previous token": {
+      "mean": 0.47021840302020906,
+      "std": 0.00584584313715977
+    },
+    "frequency": {
+      "mean": 0.2031767792335777,
+      "std": 0.012142845175784078
+    },
+    "graph token": {
+      "mean": 0.4154819450808266,
+      "std": 0.012724367899514585
+    },
+    "graph next": {
+      "mean": 0.5031912655640891,
+      "std": 0.01131057930585239
+    },
+    "graph token+next": {
+      "mean": 0.4953261203962297,
+      "std": 0.01196047983476741
+    },
+    "previous + graph": {
+      "mean": 0.47021840302020906,
+      "std": 0.00584584313715977
+    },
+    "previous + freq": {
+      "mean": 0.47021840302020906,
+      "std": 0.00584584313715977
+    }
+  },
+  "command": "uv run python tools/predictability.py D:/reator-engine-data/traces/qwen3-30b-q3ks.rtrace --out docs/data/simulacoes/fase-1-5/previsibilidade.json",
+  "created": "2026-12-14T22:03:52+00:00"
+}
