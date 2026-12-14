@@ -58,7 +58,10 @@ def done_lines(out: Path) -> list[dict]:
     p = Path(str(out) + ".done")
     if not p.exists():
         return []
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    # A generation cut at --max-new can end in half a UTF-8 character; that text is only
+    # a reference, so a broken byte must not stop the queue.
+    text = p.read_bytes().decode("utf-8", errors="replace")
+    return [json.loads(x) for x in text.splitlines() if x.strip()]
 
 
 def main() -> int:
@@ -76,6 +79,9 @@ def main() -> int:
     ap.add_argument("--probs-out", type=Path, help="also dump router probabilities (validation)")
     ap.add_argument("--min-free-gb", type=float, default=12.0)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument(
+        "--limit", type=int, default=0, help="record at most N of the remaining prompts (0 = all)"
+    )
     a = ap.parse_args()
 
     reasons = busy_reasons(a.min_free_gb)
@@ -138,6 +144,8 @@ def main() -> int:
         skip = set()
 
     todo = [str(i) for i in range(len(prompts)) if i not in skip]
+    if a.limit > 0:
+        todo = todo[: a.limit]
     if not todo:
         print("Nada a gravar: todos os prompts já estão no Trace.")
         return 0

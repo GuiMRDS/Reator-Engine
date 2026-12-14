@@ -1,0 +1,94 @@
+[
+  {
+    "file": "qwen3-30b-q3ks.rtrace",
+    "bytes": 134027160,
+    "sha256": "92ebdb3dd466174f108e103a7bb4d638957c0c30a673b4289c0c46ce3eeb8a66",
+    "model": {
+      "arch": "qwen3moe",
+      "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf",
+      "name": "qwen3-30b-q3ks",
+      "sha256": "13ae55e8eba134355c43e6d3b192b5b85b265efbda5542b48da11a868a5b86c3"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 200,
+    "rows": 57766,
+    "decode_rows": 51110,
+    "generated_tokens_mean": 255.55,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 1
+  },
+  {
+    "file": "qwen3-30b-q4km-20.rtrace",
+    "bytes": 13328272,
+    "sha256": "b15eccc625ef9bc9489616de0fb79b22c6e3bb1f10b076e56fc57ca51e433342",
+    "model": {
+      "arch": "qwen3moe",
+      "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+      "name": "qwen3-30b-q4km-20",
+      "sha256": "382b4f5a164d200f93790ee0e339fae12852896d23485cfb203ce868fea33a95"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 20,
+    "rows": 5744,
+    "decode_rows": 5104,
+    "generated_tokens_mean": 255.2,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 1
+  },
+  {
+    "file": "qwen3-30b-q3ks-validacao.rtrace",
+    "bytes": 1797144,
+    "sha256": "f261578520e0c87ae7f043fb016562cc52c2d53fb3bfd3c0c9dbebca28a574fc",
+    "model": {
+      "arch": "qwen3moe",
+      "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf",
+      "name": "qwen3-30b-q3ks-validacao",
+      "sha256": "13ae55e8eba134355c43e6d3b192b5b85b265efbda5542b48da11a868a5b86c3"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 3,
+    "rows": 774,
+    "decode_rows": 679,
+    "generated_tokens_mean": 226.33333333333334,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 1
+  },
+  {
+    "file": "olmoe-validacao.rtrace",
+    "bytes": 618720,
+    "sha256": "6c1015c3f1a8b617c22a330eaf80c5f2b4b6cb969c33a7ad01bc8b0bb4b1bcb0",
+    "model": {
+      "arch": "olmoe",
+      "file": "OLMoE-1B-7B-0125-Instruct-Q8_0.gguf",
+      "name": "olmoe-q8-validacao",
+      "sha256": "d4e5c4f4925fc3b685b77f6f04a2647d964b768127d329a7cd421ca8e8259f39"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 3,
+    "rows": 788,
+    "decode_rows": 675,
+    "generated_tokens_mean": 225.0,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 1
+  }
+]

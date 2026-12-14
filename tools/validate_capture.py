@@ -67,7 +67,7 @@ def main() -> int:
     t = read_trace(a.trace)
     done = [
         json.loads(x)
-        for x in Path(str(a.trace) + ".done").read_text(encoding="utf-8").splitlines()
+        for x in Path(str(a.trace) + ".done").read_bytes().decode("utf-8", "replace").splitlines()
         if x.strip()
     ]
     probs = probs_by_row(t, a.probs, done)
