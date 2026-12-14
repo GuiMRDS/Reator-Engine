@@ -2,6 +2,8 @@
 
 - `ROADMAP.md` — the four phases and what each one delivers.
 - `PLANO-fase-1.md` — the 21 decisions of Phase 1, the decision criterion and the pull requests.
+- `RESULTADOS-fase-1.md` — Phase 1 results: graph pre-load is modest and fragile (pt-BR).
+- `PLANO-fase-1-5.md` — Phase 1.5: cache (eviction) policies in the simulator, with the criterion fixed before data (pt-BR).
 - `ESTUDO-kimi-k3-in-c.md` — study of kimi-k3-in-c: what it reads per token, why its LRU fails, what we reuse (pt-BR).
 - `ARCHITECTURE.md` — the Phase 1 measuring chain: recorder → Trace → reader → simulator → report.
 - `TRACE-FORMAT.md` — the `.rtrace` binary format, version 1.
@@ -10,4 +12,4 @@
 
 ## ADRs
 
-_None yet. ADR 0001 (`0001-grafo-de-ligacoes.md`) closes Phase 1 with the go / no-go for the link graph._
+- [0001](adr/0001-grafo-de-ligacoes.md) — The link graph as a pre-load predictor is not the core of the engine; Phase 1.5 tests what stays in memory.

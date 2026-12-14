@@ -2,7 +2,7 @@
 
 Each phase ends with a written result. The next phase's prompt is written from it, not before.
 
-## Phase 1 — Study, Traces and simulator (current)
+## Phase 1 — Study, Traces and simulator (done: `docs/RESULTADOS-fase-1.md`, ADR 0001)
 
 **Question:** does an expert link graph (Grafo de ligações) predict the next Experts well enough to cut disk reads, compared with LRU and static policies, at budgets that fit this machine?
 
@@ -13,6 +13,10 @@ Decisions and pull requests: `docs/PLANO-fase-1.md`. Design: `docs/ARCHITECTURE.
 3. Traces of OLMoE-1B-7B, Qwen3-30B-A3B and Qwen3.6-35B-A3B over 200 labelled prompts.
 4. Simulator with five policies, measured disk and compute costs.
 5. `docs/RESULTADOS-fase-1.md`, ADR `docs/adr/0001-grafo-de-ligacoes.md`, and a recommended base for Phase 2.
+
+## Phase 1.5 — What stays in memory (current)
+
+**Question:** does a realizable cache (eviction) policy, possibly driven by the link graph, beat LRU by enough to be the base of the engine? Simulator only, with the Traces already recorded. Plan and fixed criterion: `docs/PLANO-fase-1-5.md`.
 
 ## Phase 2 — Cache and prefetch in the engine
 
