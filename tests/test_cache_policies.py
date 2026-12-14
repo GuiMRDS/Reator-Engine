@@ -267,3 +267,23 @@ def test_graph_evict_keeps_the_expert_the_last_token_predicts():
     pol.reset_cache(1, 4, [SIZE] * 4)
     pol.observe(0, np.array([1]), 0, "decode", 0)
     assert pol.p[0, 2] > pol.p[0, 3] and pol.p[0, 2] > 0.8
+
+
+def test_page_cache_reads_trunk_once_and_experts_by_lru():
+    from reator_engine.sim import simulate_page_cache
+
+    # 2 layers, top-1; trunk = 3 chunks of 50 bytes; Experts of 100 bytes
+    run = run_of([[[0], [1]], [[0], [1]], [[2], [1]]])
+    m = simulate_page_cache(
+        [run],
+        n_experts=4,
+        expert_bytes=[SIZE, SIZE],
+        trunk_bytes=150,
+        cache_bytes=10_000,
+        bandwidth_bps=100.0,
+        compute_s_per_layer=1.0,
+    )
+    # token 1 misses 3 trunk chunks + 2 Experts; token 3 misses Expert 2 of layer 0
+    assert m.misses == 6 and m.bytes_demand == 3 * 50 + 3 * SIZE
+    assert m.stall_s == pytest.approx((3 * 50 + 3 * SIZE) / 100.0)
+    assert m.wall_s == pytest.approx(m.stall_s + 3 * 2 * 1.0)
