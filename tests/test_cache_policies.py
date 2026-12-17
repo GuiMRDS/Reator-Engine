@@ -287,3 +287,21 @@ def test_page_cache_reads_trunk_once_and_experts_by_lru():
     assert m.misses == 6 and m.bytes_demand == 3 * 50 + 3 * SIZE
     assert m.stall_s == pytest.approx((3 * 50 + 3 * SIZE) / 100.0)
     assert m.wall_s == pytest.approx(m.stall_s + 3 * 2 * 1.0)
+
+
+@pytest.mark.parametrize("i", range(8))
+def test_without_preload_time_is_compute_plus_reads(i):
+    """No pre-load: decisions ignore the clock, so one run gives every disk and compute.
+
+    Phase 1.5 Part 2 relies on this: seconds per token = compute + demand bytes / bandwidth.
+    """
+    train = random_runs(1)
+    test = random_runs(2, n_runs=2)
+    L = test[0].decode.shape[1]
+    a = _sim(test, ALL(train)[i], 10, cost=CostModel(1e9, 0.002)).summary()
+    b = _sim(test, ALL(train)[i], 10, cost=CostModel(2.5e8, 0.009)).summary()
+    assert a["hit_rate"] == b["hit_rate"]
+    assert a["demand_bytes_per_token"] == b["demand_bytes_per_token"]
+    for s, bw, c in ((a, 1e9, 0.002), (b, 2.5e8, 0.009)):
+        expected = s["demand_bytes_per_token"] / bw + c * L
+        assert s["seconds_per_token"] == pytest.approx(expected, rel=1e-9)
