@@ -1,0 +1,1 @@
+uv run python tools/simulate.py D:/reator-engine-data/traces/qwen3-30b-q3ks.rtrace --jobs 3 --disk docs/data/disco/2026-12-11-nvme-qwen3-30b-q3ks.json --compute docs/data/calculo/2026-12-11-qwen3-30b-q3ks.json --budgets 5,10,15,20,30,40,50 --policies per-layer:prop:lru,per-layer:prop:lfu --out docs/data/simulacoes/fase-1-5/qwen3-30b-q3ks-parte2-prop.csv
