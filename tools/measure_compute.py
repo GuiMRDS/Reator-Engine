@@ -52,12 +52,12 @@ def read_bytes_total() -> int:
     return sum(c.read_bytes for c in psutil.disk_io_counters(perdisk=True).values())
 
 
-def run_once(binary: Path, model: Path, n: int, threads: int) -> dict:
+def run_once(binary: Path, model: Path, n: int, threads: int, mlock: bool = False) -> dict:
     cmd = [
         str(binary), "-m", str(model), "-p", PROMPT, "-n", str(n), "--temp", "0",
         "--seed", "1234", "-t", str(threads), "-c", "2048", "-ngl", "0", "-no-cnv",
         "--no-display-prompt", "--no-warmup",
-    ]  # fmt: skip
+    ] + (["--mlock"] if mlock else [])  # fmt: skip
     before = read_bytes_total()
     t0 = time.perf_counter()
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -85,6 +85,7 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("-n", type=int, default=128)
     ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--mlock", action="store_true", help="lock the model in RAM (llama.cpp)")
     ap.add_argument(
         "--warm-read-mb",
         type=float,
@@ -96,7 +97,7 @@ def main() -> int:
     runs = []
     for i in range(a.runs):
         free = psutil.virtual_memory().available
-        r = run_once(a.bin, a.model, a.n, a.threads)
+        r = run_once(a.bin, a.model, a.n, a.threads, a.mlock)
         r["free_ram_gb_before"] = free / 2**30
         runs.append(r)
         print(
@@ -110,6 +111,7 @@ def main() -> int:
         "model_bytes": a.model.stat().st_size,
         "machine": "referência (AGENTS.md), só CPU",
         "threads": a.threads,
+        "mlock": a.mlock,
         "tokens_per_run": a.n,
         "prompt": PROMPT,
         "runs": runs,

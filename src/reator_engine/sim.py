@@ -454,3 +454,69 @@ def simulate(
         elif pending:
             m.prefetch_cancelled += 1
     return m
+
+
+def simulate_page_cache(
+    runs: list[PromptRun],
+    *,
+    n_experts: int,
+    expert_bytes: list[int],
+    trunk_bytes: int,
+    cache_bytes: int,
+    bandwidth_bps: float,
+    compute_s_per_layer: float,
+) -> Metrics:
+    """What llama.cpp with mmap does (Phase 1.5 calibration, docs/PLANO-fase-1-5.md).
+
+    The whole file goes through one cache, approximately LRU like the Windows standby list:
+    the trunk (attention and the other dense weights, split into L + 1 equal chunks: one
+    per layer and one for the output) and every Expert. Each token walks the layers in
+    order; a layer touches its trunk chunk, then the router's Experts. Nothing is read
+    early: a missing chunk stalls the layer for `size / bandwidth` (page faults, at the
+    throughput measured by tools/mmap_bench.py), then the layer computes. Metrics are
+    decode only; prefill moves the cache.
+    """
+    L = len(expert_bytes)
+    chunk = trunk_bytes // (L + 1)
+    m = Metrics()
+    lru: OrderedDict[int, int] = OrderedDict()
+    used = 0
+
+    def touch(key: int, size: int, measuring: bool) -> float:
+        nonlocal used
+        if measuring:
+            m.accesses += 1
+        if key in lru:
+            lru.move_to_end(key)
+            if measuring:
+                m.hits += 1
+            return 0.0
+        while lru and used + size > cache_bytes:
+            _, s = lru.popitem(last=False)
+            used -= s
+        if size <= cache_bytes:
+            lru[key] = size
+            used += size
+        if measuring:
+            m.misses += 1
+            m.bytes_demand += size
+            m.used_read_s += size / bandwidth_bps
+        return size / bandwidth_bps
+
+    trunk_key = L * n_experts  # trunk chunks come after every Expert key
+    for run in runs:
+        for phase, rows in (("prefill", run.prefill), ("decode", run.decode)):
+            measuring = phase == "decode"
+            for t in range(rows.shape[0]):
+                stall = 0.0
+                for layer in range(L):
+                    stall += touch(trunk_key + layer, chunk, measuring)
+                    base = layer * n_experts
+                    for e in rows[t, layer]:
+                        stall += touch(base + int(e), expert_bytes[layer], measuring)
+                stall += touch(trunk_key + L, chunk, measuring)
+                if measuring:
+                    m.tokens += 1
+                    m.stall_s += stall
+                    m.wall_s += stall + compute_s_per_layer * L
+    return m

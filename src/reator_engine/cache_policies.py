@@ -264,8 +264,10 @@ class PerLayer(ScoreCache):
     """Policy 3. Each layer owns a share of the budget, with LRU or LFU-decay inside it.
 
     `split="fixed"`: budget / L for every layer. `split="prop"`: slots handed out greedily
-    by the extra LRU hits per byte each layer would get, from its training hit curve (every
-    layer first gets min(k, what the budget allows) slots)."""
+    by the bytes of reads each one would save per byte of cache, from the layer's training
+    LRU hit curve (every layer first gets min(k, what the budget allows) slots). A slot of
+    layer l saves (extra hits) x size[l] bytes and costs size[l] bytes, so the ratio is the
+    extra hits: layers whose Experts are bigger are not starved."""
 
     def __init__(self, split: str = "fixed", inner: str = "lru", half_life: float = 32.0):
         self.split, self.inner_kind, self.half_life = split, inner, half_life
@@ -290,19 +292,23 @@ class PerLayer(ScoreCache):
         for layer in range(L):
             slots[layer] = floor
             used += floor * size[layer]
-        while True:
-            best, gain = -1, -1.0
+        while True:  # hit curves can have cliffs (a cycle of n Experts pays only at n
+            best, gain, step = -1, -1.0, 0  # slots), so a layer may take several at once
             for layer in range(L):
                 s = slots[layer]
-                if s >= E or used + size[layer] > cap:
+                fit = min(E - s, (cap - used) // size[layer])
+                if fit <= 0:
                     continue
-                g = (self.hits[layer, s + 1] - self.hits[layer, s]) / size[layer]
-                if g > gain:
-                    best, gain = layer, g
+                g = (self.hits[layer, s + 1 : s + fit + 1] - self.hits[layer, s]) / np.arange(
+                    1, fit + 1
+                )
+                j = int(np.argmax(g))
+                if g[j] > gain:
+                    best, gain, step = layer, float(g[j]), j + 1
             if best < 0:
                 break
-            slots[best] += 1
-            used += size[best]
+            slots[best] += step
+            used += step * size[best]
         return [slots[layer] * size[layer] for layer in range(L)]
 
     def observe(self, layer, chosen, t, phase, step):

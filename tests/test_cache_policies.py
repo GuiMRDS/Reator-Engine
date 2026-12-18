@@ -259,6 +259,20 @@ def test_proportional_split_gives_more_room_to_the_layer_that_reuses():
     assert caps[0] == 6 * SIZE and caps[1] == 1 * SIZE
 
 
+def test_proportional_split_does_not_starve_layers_with_bigger_experts():
+    # both layers cycle over 4 Experts; layer 1's Experts are 3x bigger. A slot saves as
+    # many reads in either layer, and each saved read of layer 1 is 3x the bytes, so with
+    # room for everything both layers must get their 4 slots.
+    rows = np.zeros((60, 2, 1), dtype=np.uint16)
+    rows[:, 0, 0] = np.arange(60) % 4
+    rows[:, 1, 0] = np.arange(60) % 4
+    pol = PerLayer("prop", "lru")
+    pol.fit([run_of(rows)], 2, 8)
+    size = [SIZE] * 8 + [3 * SIZE] * 8
+    caps = pol.layer_caps(16 * SIZE, size, 2, 8)
+    assert caps[0] >= 4 * SIZE and caps[1] >= 4 * 3 * SIZE
+
+
 def test_graph_evict_keeps_the_expert_the_last_token_predicts():
     # training: Expert 1 is always followed by Expert 2 on the next token
     train = run_of([[[1]], [[2]]] * 30)
@@ -267,3 +281,41 @@ def test_graph_evict_keeps_the_expert_the_last_token_predicts():
     pol.reset_cache(1, 4, [SIZE] * 4)
     pol.observe(0, np.array([1]), 0, "decode", 0)
     assert pol.p[0, 2] > pol.p[0, 3] and pol.p[0, 2] > 0.8
+
+
+def test_page_cache_reads_trunk_once_and_experts_by_lru():
+    from reator_engine.sim import simulate_page_cache
+
+    # 2 layers, top-1; trunk = 3 chunks of 50 bytes; Experts of 100 bytes
+    run = run_of([[[0], [1]], [[0], [1]], [[2], [1]]])
+    m = simulate_page_cache(
+        [run],
+        n_experts=4,
+        expert_bytes=[SIZE, SIZE],
+        trunk_bytes=150,
+        cache_bytes=10_000,
+        bandwidth_bps=100.0,
+        compute_s_per_layer=1.0,
+    )
+    # token 1 misses 3 trunk chunks + 2 Experts; token 3 misses Expert 2 of layer 0
+    assert m.misses == 6 and m.bytes_demand == 3 * 50 + 3 * SIZE
+    assert m.stall_s == pytest.approx((3 * 50 + 3 * SIZE) / 100.0)
+    assert m.wall_s == pytest.approx(m.stall_s + 3 * 2 * 1.0)
+
+
+@pytest.mark.parametrize("i", range(8))
+def test_without_preload_time_is_compute_plus_reads(i):
+    """No pre-load: decisions ignore the clock, so one run gives every disk and compute.
+
+    Phase 1.5 Part 2 relies on this: seconds per token = compute + demand bytes / bandwidth.
+    """
+    train = random_runs(1)
+    test = random_runs(2, n_runs=2)
+    L = test[0].decode.shape[1]
+    a = _sim(test, ALL(train)[i], 10, cost=CostModel(1e9, 0.002)).summary()
+    b = _sim(test, ALL(train)[i], 10, cost=CostModel(2.5e8, 0.009)).summary()
+    assert a["hit_rate"] == b["hit_rate"]
+    assert a["demand_bytes_per_token"] == b["demand_bytes_per_token"]
+    for s, bw, c in ((a, 1e9, 0.002), (b, 2.5e8, 0.009)):
+        expected = s["demand_bytes_per_token"] / bw + c * L
+        assert s["seconds_per_token"] == pytest.approx(expected, rel=1e-9)
