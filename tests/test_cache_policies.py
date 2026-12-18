@@ -259,6 +259,20 @@ def test_proportional_split_gives_more_room_to_the_layer_that_reuses():
     assert caps[0] == 6 * SIZE and caps[1] == 1 * SIZE
 
 
+def test_proportional_split_does_not_starve_layers_with_bigger_experts():
+    # both layers cycle over 4 Experts; layer 1's Experts are 3x bigger. A slot saves as
+    # many reads in either layer, and each saved read of layer 1 is 3x the bytes, so with
+    # room for everything both layers must get their 4 slots.
+    rows = np.zeros((60, 2, 1), dtype=np.uint16)
+    rows[:, 0, 0] = np.arange(60) % 4
+    rows[:, 1, 0] = np.arange(60) % 4
+    pol = PerLayer("prop", "lru")
+    pol.fit([run_of(rows)], 2, 8)
+    size = [SIZE] * 8 + [3 * SIZE] * 8
+    caps = pol.layer_caps(16 * SIZE, size, 2, 8)
+    assert caps[0] >= 4 * SIZE and caps[1] >= 4 * 3 * SIZE
+
+
 def test_graph_evict_keeps_the_expert_the_last_token_predicts():
     # training: Expert 1 is always followed by Expert 2 on the next token
     train = run_of([[[1]], [[2]]] * 30)
