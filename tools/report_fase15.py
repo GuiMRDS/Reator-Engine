@@ -78,6 +78,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--compute-ms", type=float, required=True, help="clean compute, Q3_K_S")
     ap.add_argument("--out", type=Path, required=True, help="folder")
+    ap.add_argument(
+        "--no-preload",
+        action="store_true",
+        help="leave Part 3 out (its times were simulated with one compute only)",
+    )
     a = ap.parse_args()
     c = a.compute_ms / 1e3
 
@@ -108,7 +113,7 @@ def main() -> int:
     lru, belady = times("lru"), times("belady")
     t = {p: times(p) for p in dict.fromkeys(r["policy"] for r in rows) if p not in ("belady",)}
     extra: dict = defaultdict(lambda: defaultdict(dict))
-    for p in sorted(D.glob("qwen3-30b-q3ks-parte3-*.csv")):
+    for p in [] if a.no_preload else sorted(D.glob("qwen3-30b-q3ks-parte3-*.csv")):
         disk = {"nvme": "NVMe", "sata": "SATA", "hd": "HD"}[p.stem.rsplit("-", 1)[1]]
         for r in read_csv(p):
             if abs(float(r["bandwidth_mbps"]) * 1e6 - bw[disk]) > 1:
@@ -169,6 +174,11 @@ def main() -> int:
                 ta = {f: c + x / mbps for f, x in v.items()}
                 row[f"mmap{procs}_ms"] = st.fmean(ta.values()) * 1e3
                 row[f"time_saved_vs_mmap{procs}"] = paired(tb, ta)[0]
+            # The same disk work with the best cache of Part 2 on top of the direct reader.
+            tc = {f: c + x / db for f, x in nbytes["per-layer:prop:lfu", b].items()}
+            row["direct_prop_lfu_ms"] = st.fmean(tc.values()) * 1e3
+            ta = {f: c + x / mm[disk][6] for f, x in v.items()}
+            row["prop_lfu_time_saved_vs_mmap6"] = paired(tc, ta)[0]
             direct.append(row)
 
     a.out.mkdir(parents=True, exist_ok=True)
