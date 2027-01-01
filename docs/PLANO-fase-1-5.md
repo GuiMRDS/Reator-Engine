@@ -121,6 +121,10 @@ O modelo é o Qwen3-30B-A3B, com o cálculo limpo da Parte 1 e o simulador calib
 | 14/12/2026 | **Hipótese exploratória, fora do critério** (o critério acima não muda): o gargalo do llama.cpp com modelo maior que a RAM pode ser **o jeito de ler**, e não o que ler. O mmap com falhas de página mediu ~436 MB/s (1 processo) e ~1.158 MB/s (6 em paralelo); a leitura direta mediu ~3.400 MB/s. Teste: o mesmo trace do Qwen3-30B, com **LRU nos dois casos**, mudando só a leitura: (a) mmap com falhas de página (valores medidos), (b) leitura direta em lotes alinhados e ordenados pela posição no disco. Orçamentos de 5 % a 50 %, NVMe e SATA, com o cálculo limpo. A leitura direta é medida de novo com os Experts reais do GGUF (`FILE_FLAG_NO_BUFFERING`), e o mmap também no SATA. Se (b) ganhar mais de ~30 % de tempo por token sobre (a), um **leitor próprio de Experts para o llama.cpp** (com ou sem previsão) vira a principal candidata para a Fase 2. |
 | 14/12/2026 | **Calibração:** quando o cálculo limpo sair, dizer qual das duas explicações pesa mais para os 282,6 ms (Q4_K_M) contra os 158 ms (Q3_K_S): a leitura lenta por mmap (inclusive o primeiro prompt com o cache frio, logo depois de carregar) ou o cálculo do Q4_K_M custando mais que a proporção de tamanho. |
 
+| 01/01/2027 | **Ajuste do cálculo:** a escala por bytes ativos errou mais de 25 %. O cálculo passou a ser o tempo medido do Q3_K_S menos a leitura por falta de página (131,1 ms/token); 81,5 ms fica como sensibilidade. |
+| 01/01/2027 | **Banda da leitura direta:** medida com o padrão de um motor, um lote ordenado por token e camada (2.020 a 2.535 MB/s), em vez da fila sempre cheia (~3.400 MB/s). Vale para a hipótese exploratória. |
+| 01/01/2027 | **Pré-carga com duas regras:** a do plano e uma variante que põe a pré-carga na fila depois da demanda, porque a do plano quase nunca age com pouca memória. |
+
 ## Pull requests (empilhados)
 
 1. `docs`: RESULTADOS da Fase 1, ADR 0001 e este plano.

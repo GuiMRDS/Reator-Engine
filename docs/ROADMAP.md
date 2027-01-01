@@ -14,13 +14,17 @@ Decisions and pull requests: `docs/PLANO-fase-1.md`. Design: `docs/ARCHITECTURE.
 4. Simulator with five policies, measured disk and compute costs.
 5. `docs/RESULTADOS-fase-1.md`, ADR `docs/adr/0001-grafo-de-ligacoes.md`, and a recommended base for Phase 2.
 
-## Phase 1.5 — What stays in memory (current)
+## Phase 1.5 — What stays in memory (done: `docs/RESULTADOS-fase-1.md`, ADR 0002)
 
 **Question:** does a realizable cache (eviction) policy, possibly driven by the link graph, beat LRU by enough to be the base of the engine? Simulator only, with the Traces already recorded. Plan and fixed criterion: `docs/PLANO-fase-1-5.md`.
+
+**Answer:** no. None of the 19 policies passes. Direct batched reads promise more than any policy, but only for models far larger than RAM.
 
 ## Phase 2 — Cache and prefetch in the engine
 
 CPU-only engine: load the target model's weights from disk under a memory budget, Expert cache, and the policy Phase 1 chose. Output identical with and without prefetch. Prompt written after Phase 1.
+
+**After Phase 1.5 (proposed, ADR 0002):** starts with a prototype of an own Expert reader for llama.cpp, measured against mmap with a stop rule. Waits for the user to choose the target model.
 
 ## Phase 3 — Knowledge profiles
 
