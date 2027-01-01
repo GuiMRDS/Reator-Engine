@@ -15,6 +15,7 @@ Policies (comma-separated, --policies):
     cycle
     graph-evict:w<W> | graph-evict:tune   W = weight of the training frequency (0.1, 0.2, 0.4)
     graph-cycle:w<W> | graph-cycle:tune
+    preload:t<THETA>[:queued] | preload:k<K>[:queued]   Part 3, on per-layer:prop:lfu
   A ':tune' policy picks its parameter by simulating a quarter of the fold's training
   prompts (same budget, disk and compute) and is then measured on the test prompts.
 Folds: 5, split by prompt, stratified by task (prompt i of a task goes to fold i % 5).
@@ -31,7 +32,14 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from reator_engine.cache_policies import ARC, CycleAware, GraphEvict, LFUDecay, PerLayer
+from reator_engine.cache_policies import (
+    ARC,
+    ConfidentPreload,
+    CycleAware,
+    GraphEvict,
+    LFUDecay,
+    PerLayer,
+)
 from reator_engine.policies import LRU, Belady, Graph, GraphProfile, OracleNext, Policy, Popularity
 from reator_engine.sim import CostModel, PromptRun, simulate
 from reator_engine.trace import PHASE_DECODE, PHASE_PREFILL, read_trace
@@ -69,6 +77,11 @@ def make_policy(spec: str) -> Policy:
         return ARC()
     if head == "per-layer":
         return PerLayer(split=parts[1], inner=parts[2])
+    if head == "preload":
+        rule, strict = parts[1], "queued" not in parts
+        if rule[0] == "t":
+            return ConfidentPreload(theta=float(rule[1:]), strict=strict)
+        return ConfidentPreload(k=int(rule[1:]), strict=strict)
     if head == "cycle":
         return CycleAware()
     if head in ("graph-evict", "graph-cycle"):
@@ -143,6 +156,7 @@ def job_key(job: Job) -> tuple:
 
 
 _CACHE: dict[str, tuple[dict, list[PromptRun]]] = {}
+_FITTED: dict[tuple, ConfidentPreload] = {}  # (trace, fold) -> a fitted Part 3 policy
 
 
 def run_job(job: Job) -> dict | None:
@@ -163,7 +177,13 @@ def run_job(job: Job) -> dict | None:
 
     def run(spec: str, prompts: list[PromptRun]):
         pol = make_policy(spec)
-        pol.fit(train, len(eb), n_e)
+        key = (job.trace, job.n_folds, job.fold)
+        if isinstance(pol, ConfidentPreload) and key in _FITTED:
+            pol.adopt_fit(_FITTED[key])
+        else:
+            pol.fit(train, len(eb), n_e)
+            if isinstance(pol, ConfidentPreload):
+                _FITTED[key] = pol
         m = simulate(
             prompts,
             pol,

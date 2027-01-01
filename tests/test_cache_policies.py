@@ -8,6 +8,7 @@ import pytest
 from reator_engine.cache_policies import (
     ARC,
     CachePolicy,
+    ConfidentPreload,
     CycleAware,
     GraphEvict,
     LFUDecay,
@@ -61,6 +62,21 @@ def ALL(train):
         GraphEvict(0.2),
         GraphEvict(0.2, cycle=True),
     ]
+    return _fit(out, train)
+
+
+def PRELOAD(train):
+    return _fit(
+        [
+            ConfidentPreload(k=4),
+            ConfidentPreload(k=2, strict=False),
+            ConfidentPreload(theta=0.3, strict=False),
+        ],
+        train,
+    )
+
+
+def _fit(out, train):
     for p in out:
         p.fit(train, train[0].decode.shape[1], 16)
     return out
@@ -319,3 +335,49 @@ def test_without_preload_time_is_compute_plus_reads(i):
     for s, bw, c in ((a, 1e9, 0.002), (b, 2.5e8, 0.009)):
         expected = s["demand_bytes_per_token"] / bw + c * L
         assert s["seconds_per_token"] == pytest.approx(expected, rel=1e-9)
+
+
+class _PreloadLog(_Log):
+    def prefetch(self, layer, chosen, t, weights, phase):
+        keys = list(self.inner.prefetch(layer, chosen, t, weights, phase))
+        self.log.extend((self.step, "pre", k) for k in keys)
+        return keys
+
+
+@pytest.mark.parametrize("i", range(3))
+def test_preloads_never_depend_on_the_future(i):
+    train, test = random_runs(1), random_runs(2, n_runs=1)
+    T = 30
+    other = [run_of(test[0].decode.copy())]
+    other[0].decode[T:] = np.random.default_rng(9).integers(0, 16, size=other[0].decode[T:].shape)
+    a, b = _PreloadLog(PRELOAD(train)[i]), _PreloadLog(PRELOAD(train)[i])
+    _sim(test, a, budget_slots=40)
+    _sim(other, b, budget_slots=40)
+    cut = T * test[0].decode.shape[1]
+    before_a = [e for e in a.log if e[0] < cut]
+    assert any(e[1] == "pre" for e in before_a)
+    assert before_a == [e for e in b.log if e[0] < cut]
+
+
+def test_strict_preload_reads_nothing_early_on_a_step_that_missed():
+    train, test = random_runs(1), random_runs(2, n_runs=1)
+    strict, queued = ConfidentPreload(k=4), ConfidentPreload(k=4, strict=False)
+    strict.fit(train, 4, 16)
+    queued.adopt_fit(strict)
+    for p in (strict, queued):
+        p.reset_cache(4, 16, [SIZE] * 64)
+        p.observe(0, test[0].decode[0, 0], 0, "decode", 0)
+        p.on_access(0, False)
+    assert list(strict.prefetch(0, None, 0, None, "decode")) == []
+    assert len(queued.prefetch(0, None, 0, None, "decode")) == 4
+    strict.observe(0, test[0].decode[0, 0], 0, "decode", 4)
+    strict.on_access(0, True)
+    assert len(strict.prefetch(0, None, 0, None, "decode")) == 4
+
+
+def test_preload_without_candidates_equals_the_cache_alone():
+    train, test = random_runs(1), random_runs(2)
+    base, pre = PerLayer("prop", "lfu"), ConfidentPreload(theta=2.0, strict=False)
+    for p in (base, pre):
+        p.fit(train, 4, 16)
+    assert _sim(test, base, 20).summary() == _sim(test, pre, 20).summary()

@@ -1,0 +1,48 @@
+{
+  "label": "olmoe-q8-limpo",
+  "model_file": "OLMoE-1B-7B-0125-Instruct-Q8_0.gguf",
+  "model_bytes": 7359942656,
+  "machine": "referência (AGENTS.md), só CPU",
+  "threads": 6,
+  "mlock": true,
+  "power_plan": "GUID do Esquema de Energia: a1841308-3541-4fab-bc81-f71556f20b4a  (Economia de energia)",
+  "tokens_per_run": 128,
+  "prompt": "Explain, step by step, how a hash table handles collisions, and compare chaining with open addressing.",
+  "runs": [
+    {
+      "decode_read_bytes_model_disk": 4018176,
+      "decode_ms_per_token": 63.77,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 17.27,
+      "wall_s": 17.64830679993611,
+      "disk_read_bytes_all_disks": 8271582208,
+      "free_ram_gb_before": 8.805267333984375
+    },
+    {
+      "decode_read_bytes_model_disk": 150454272,
+      "decode_ms_per_token": 63.14,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 17.55,
+      "wall_s": 17.281491299974732,
+      "disk_read_bytes_all_disks": 8317973504,
+      "free_ram_gb_before": 9.142410278320312
+    },
+    {
+      "decode_read_bytes_model_disk": 87830528,
+      "decode_ms_per_token": 67.46,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 16.66,
+      "wall_s": 17.38502799998969,
+      "disk_read_bytes_all_disks": 7385549824,
+      "free_ram_gb_before": 9.204193115234375
+    }
+  ],
+  "compute_ms_per_token": 63.77,
+  "compute_is_upper_bound": false,
+  "compute_note": "menor tempo entre as execuções que leram < 50 MB do disco durante o decode",
+  "first_run_ms_per_token": 63.77,
+  "first_run_note": "primeira execução: llama.cpp com mmap, pesos vindos do disco",
+  "disk": "D:\\",
+  "command": "uv run python tools/measure_compute.py --model D:/reator-engine-data/models/OLMoE-1B-7B-0125-Instruct-Q8_0.gguf --label olmoe-q8-limpo --mlock --wait-quiet-s 7200 --runs 3 -n 128 --out docs/data/calculo/2027-01-01-olmoe-q8-limpo.json",
+  "created": "2027-01-01T15:56:07+00:00"
+}

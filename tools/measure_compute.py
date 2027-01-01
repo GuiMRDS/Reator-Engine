@@ -5,8 +5,9 @@
 
 Runs `llama-completion` --runs times on the same prompt, greedily, so every run asks for
 the same Experts. For each run it records llama.cpp's own decode timing ("eval time ...
-per token") and the bytes the system read from the disk that holds the model while the run
-lasted. A run that read almost nothing found its weights already in the page cache: its
+per token") and the bytes the system read from its disks in the whole run,
+and from the disk that holds the model during the decode.
+A run that read almost nothing while decoding had its weights in memory: its
 time per token is compute only, which is what the Simulator needs (decision 11). The first
 run, reading from disk through mmap, is the real-world anchor (decision 12).
 
@@ -21,6 +22,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,8 +50,49 @@ def disk_of(path: Path) -> str:
     return drive
 
 
+def physical_drive(path: Path) -> str:
+    """psutil's name for the physical disk that holds `path`."""
+    letter = path.resolve().drive[0]
+    p = subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            f"(Get-Partition -DriveLetter {letter}).DiskNumber",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return f"PhysicalDrive{int(p.stdout)}"
+
+
+def read_bytes_of(drive: str) -> int:
+    return psutil.disk_io_counters(perdisk=True)[drive].read_bytes
+
+
+def wait_for_quiet_disk(drive: str, limit_s: float, mb_per_s: float = 1.0) -> None:
+    """Wait until nothing else reads the model's disk (Windows maintenance does, for minutes)."""
+    t0 = time.perf_counter()
+    while True:
+        before = read_bytes_of(drive)
+        time.sleep(5)
+        rate = (read_bytes_of(drive) - before) / 5e6
+        if rate < mb_per_s:
+            return
+        if time.perf_counter() - t0 > limit_s:
+            raise SystemExit(f"{drive} continua ocupado ({rate:.0f} MB/s); medição não feita")
+        print(f"{drive} lendo {rate:.0f} MB/s; esperando", flush=True)
+        time.sleep(25)
+
+
 def read_bytes_total() -> int:
     return sum(c.read_bytes for c in psutil.disk_io_counters(perdisk=True).values())
+
+
+def power_plan() -> str:
+    p = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True)
+    return p.stdout.decode("cp850", "replace").strip()
 
 
 def run_once(binary: Path, model: Path, n: int, threads: int, mlock: bool = False) -> dict:
@@ -57,17 +100,35 @@ def run_once(binary: Path, model: Path, n: int, threads: int, mlock: bool = Fals
         str(binary), "-m", str(model), "-p", PROMPT, "-n", str(n), "--temp", "0",
         "--seed", "1234", "-t", str(threads), "-c", "2048", "-ngl", "0", "-no-cnv",
         "--no-display-prompt", "--no-warmup",
-    ] + (["--mlock"] if mlock else [])  # fmt: skip
+    ] + (["--load-mode", "mlock"] if mlock else [])  # fmt: skip
+    drive = physical_drive(model)
     before = read_bytes_total()
     t0 = time.perf_counter()
+    samples: list[tuple[float, int]] = []
+    done = threading.Event()
+
+    def sample() -> None:
+        while not done.wait(0.1):
+            samples.append((time.perf_counter(), read_bytes_of(drive)))
+
+    th = threading.Thread(target=sample)
+    th.start()
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    wall = time.perf_counter() - t0
+    t_end = time.perf_counter()
+    done.set()
+    th.join()
+    wall = t_end - t0
     read = read_bytes_total() - before
     log = p.stderr + p.stdout
     m, pm = EVAL.search(log), PROMPT_EVAL.search(log)
     if p.returncode != 0 or not m:
         raise SystemExit(f"llama-completion falhou (código {p.returncode}):\n{log[-2000:]}")
+    # Decode is the last thing the process does: its window ends with the process. One more
+    # second is counted before it, so the window can only include too much, never too little.
+    start = t_end - float(m.group(1)) / 1e3 - 1.0
+    first = next(b for t, b in samples if t >= start)
     return {
+        "decode_read_bytes_model_disk": samples[-1][1] - first,
         "decode_ms_per_token": float(m.group(3)),
         "decode_tokens": int(m.group(2)),
         "prompt_ms_per_token": float(pm.group(3)) if pm else None,
@@ -85,7 +146,8 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("-n", type=int, default=128)
     ap.add_argument("--threads", type=int, default=6)
-    ap.add_argument("--mlock", action="store_true", help="lock the model in RAM (llama.cpp)")
+    ap.add_argument("--mlock", action="store_true", help="--load-mode mlock: model kept in RAM")
+    ap.add_argument("--wait-quiet-s", type=float, default=0, help="wait for an idle model disk")
     ap.add_argument(
         "--warm-read-mb",
         type=float,
@@ -96,15 +158,18 @@ def main() -> int:
 
     runs = []
     for i in range(a.runs):
+        if a.wait_quiet_s:
+            wait_for_quiet_disk(physical_drive(a.model), a.wait_quiet_s)
         free = psutil.virtual_memory().available
         r = run_once(a.bin, a.model, a.n, a.threads, a.mlock)
         r["free_ram_gb_before"] = free / 2**30
         runs.append(r)
         print(
             f"execução {i + 1}: {r['decode_ms_per_token']:.1f} ms/token, "
-            f"{r['disk_read_bytes_all_disks'] / 1e6:.0f} MB lidos do disco"
+            f"{r['disk_read_bytes_all_disks'] / 1e6:.0f} MB lidos do disco, "
+            f"{r['decode_read_bytes_model_disk'] / 1e6:.1f} MB durante o decode"
         )
-    warm = [r for r in runs if r["disk_read_bytes_all_disks"] < a.warm_read_mb * 1e6]
+    warm = [r for r in runs if r["decode_read_bytes_model_disk"] < a.warm_read_mb * 1e6]
     res = {
         "label": a.label,
         "model_file": a.model.name,
@@ -112,6 +177,7 @@ def main() -> int:
         "machine": "referência (AGENTS.md), só CPU",
         "threads": a.threads,
         "mlock": a.mlock,
+        "power_plan": power_plan(),
         "tokens_per_run": a.n,
         "prompt": PROMPT,
         "runs": runs,
@@ -121,6 +187,7 @@ def main() -> int:
         "compute_is_upper_bound": not warm,
         "compute_note": (
             f"menor tempo entre as execuções que leram < {a.warm_read_mb:g} MB do disco"
+            " durante o decode"
             if warm
             else "LIMITE SUPERIOR: nenhuma execução rodou só da memória (o modelo não cabe na "
             "RAM livre e o llama.cpp relê o arquivo inteiro ao carregar no Windows); o tempo "
