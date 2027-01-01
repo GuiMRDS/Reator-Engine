@@ -136,5 +136,28 @@
     "generated_tokens_mean": 242.33,
     "stopped_before_128": 0,
     "stopped_by_eog": 1
+  },
+  {
+    "file": "qwen3.6-35b-100.rtrace",
+    "bytes": 56350888,
+    "sha256": "7bdad5633981175aa2335e5f3b0daabdbd4db7ed331acf9fe5ef16d4d4bc8891",
+    "model": {
+      "arch": "qwen35moe",
+      "file": "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "name": "qwen3.6-35b-100",
+      "sha256": "b46fedd33e0bfb0cae308aa3c158d0a4b2c4a1d2185a1ed6f093cdaf39064772"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 100,
+    "rows": 29104,
+    "decode_rows": 25600,
+    "generated_tokens_mean": 256.0,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 0
   }
 ]
