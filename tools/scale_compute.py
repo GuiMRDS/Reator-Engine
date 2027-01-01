@@ -39,6 +39,8 @@ def active(path: Path) -> dict:
     for t in r.tensors:
         n_b, n_p = int(t.n_bytes), int(np.prod(t.shape))
         tot_bytes += n_b
+        if not lay.runs(t.name):  # MTP block: in the file, not in the decode
+            continue
         if t.name == "token_embd.weight":  # a lookup: one row per token
             d_model, n_vocab = int(t.shape[0]), int(t.shape[1])
             act_bytes += n_b // n_vocab

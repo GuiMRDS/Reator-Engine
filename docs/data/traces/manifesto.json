@@ -90,5 +90,28 @@
     "generated_tokens_mean": 225.0,
     "stopped_before_128": 0,
     "stopped_by_eog": 1
+  },
+  {
+    "file": "olmoe-q8.rtrace",
+    "bytes": 46122032,
+    "sha256": "a5a2ddb2e00428232d41abc0983a552a2577647a3b9f590b26af74b7f2a692c3",
+    "model": {
+      "arch": "olmoe",
+      "file": "OLMoE-1B-7B-0125-Instruct-Q8_0.gguf",
+      "name": "olmoe-q8",
+      "sha256": "d4e5c4f4925fc3b685b77f6f04a2647d964b768127d329a7cd421ca8e8259f39"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 200,
+    "rows": 58817,
+    "decode_rows": 50879,
+    "generated_tokens_mean": 254.4,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 4
   }
 ]
