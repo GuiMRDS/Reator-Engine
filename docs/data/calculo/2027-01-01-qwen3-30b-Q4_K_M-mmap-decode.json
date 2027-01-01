@@ -1,0 +1,39 @@
+{
+  "label": "qwen3-30b-Q4_K_M-mmap-decode",
+  "model_file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+  "model_bytes": 18632183808,
+  "machine": "referência (AGENTS.md), só CPU",
+  "threads": 6,
+  "mlock": false,
+  "power_plan": "GUID do Esquema de Energia: a1841308-3541-4fab-bc81-f71556f20b4a  (Economia de energia)",
+  "tokens_per_run": 128,
+  "prompt": "Explain, step by step, how a hash table handles collisions, and compare chaining with open addressing.",
+  "runs": [
+    {
+      "decode_read_bytes_model_disk": 3622805504,
+      "decode_ms_per_token": 185.46,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 496.64,
+      "wall_s": 66.42998100002296,
+      "disk_read_bytes_all_disks": 33605934592,
+      "free_ram_gb_before": 9.536510467529297
+    },
+    {
+      "decode_read_bytes_model_disk": 3511128064,
+      "decode_ms_per_token": 196.84,
+      "decode_tokens": 127,
+      "prompt_ms_per_token": 549.7,
+      "wall_s": 74.40727949992288,
+      "disk_read_bytes_all_disks": 37377398784,
+      "free_ram_gb_before": 11.643070220947266
+    }
+  ],
+  "compute_ms_per_token": 185.46,
+  "compute_is_upper_bound": true,
+  "compute_note": "LIMITE SUPERIOR: nenhuma execução rodou só da memória (o modelo não cabe na RAM livre e o llama.cpp relê o arquivo inteiro ao carregar no Windows); o tempo inclui leituras do disco. Menor tempo entre as execuções.",
+  "first_run_ms_per_token": 185.46,
+  "first_run_note": "primeira execução: llama.cpp com mmap, pesos vindos do disco",
+  "disk": "D:\\",
+  "command": "uv run python tools/measure_compute.py --model D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf --label qwen3-30b-Q4_K_M-mmap-decode --wait-quiet-s 3600 --runs 2 -n 128 --out docs/data/calculo/2027-01-01-qwen3-30b-Q4_K_M-mmap-decode.json",
+  "created": "2027-01-01T16:02:48+00:00"
+}

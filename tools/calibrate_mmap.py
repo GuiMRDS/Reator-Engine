@@ -97,9 +97,9 @@ def main() -> int:
             "implied_compute_ms": measured_ms - stall_ms,
         }
         if compute_ms is not None:
-            sim = compute_ms + stall_ms
-            r["simulated_ms_per_token"] = sim
-            r["gap"] = sim / measured_ms - 1
+            simulated = compute_ms + stall_ms
+            r["simulated_ms_per_token"] = simulated
+            r["gap"] = simulated / measured_ms - 1
         out_rows.append(r)
         print(
             f"{start} cache {cache_gb:.1f} GB: acerto {r['hit_rate']:.3f}, "

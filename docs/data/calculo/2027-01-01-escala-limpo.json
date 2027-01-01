@@ -1,0 +1,53 @@
+{
+  "measured": "docs/data/calculo/2027-01-01-olmoe-q8-limpo.json",
+  "measured_ms_per_token": 63.77,
+  "source": {
+    "file": "OLMoE-1B-7B-0125-Instruct-Q8_0.gguf",
+    "file_bytes": 7358160896,
+    "top_k": 8,
+    "n_experts": 64,
+    "active_bytes_per_token": 1259235456,
+    "active_params_per_token": 1178996736
+  },
+  "targets": [
+    {
+      "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf",
+      "file_bytes": 13422157824,
+      "top_k": 8,
+      "n_experts": 128,
+      "active_bytes_per_token": 1609939824,
+      "active_params_per_token": 3041869824,
+      "compute_ms_per_token": 81.53031435645981,
+      "compute_ms_per_token_by_params": 164.52975038302398,
+      "bytes_ratio": 1.2785057920097194,
+      "params_ratio": 2.580049402274172
+    },
+    {
+      "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+      "file_bytes": 18626213888,
+      "top_k": 8,
+      "n_experts": 128,
+      "active_bytes_per_token": 1995095168,
+      "active_params_per_token": 3041869824,
+      "compute_ms_per_token": 101.03528951408433,
+      "compute_ms_per_token_by_params": 164.52975038302398,
+      "bytes_ratio": 1.5843702291686426,
+      "params_ratio": 2.580049402274172
+    },
+    {
+      "file": "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "file_bytes": 22274089472,
+      "top_k": 8,
+      "n_experts": 256,
+      "active_bytes_per_token": 2196041344,
+      "active_params_per_token": 2946431616,
+      "compute_ms_per_token": 111.21157353028028,
+      "compute_ms_per_token_by_params": 159.36765422251347,
+      "bytes_ratio": 1.743948150074961,
+      "params_ratio": 2.4991007405129917
+    }
+  ],
+  "main_scale": "active bytes per token (decode on CPU is memory-bandwidth bound)",
+  "command": "uv run python tools/scale_compute.py --measured docs/data/calculo/2027-01-01-olmoe-q8-limpo.json --from D:/reator-engine-data/models/OLMoE-1B-7B-0125-Instruct-Q8_0.gguf --to D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf --to D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf --to D:/reator-engine-data/models/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf --out docs/data/calculo/2027-01-01-escala-limpo.json",
+  "created": "2027-01-01T17:12:42+00:00"
+}

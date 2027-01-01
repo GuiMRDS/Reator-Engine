@@ -90,5 +90,74 @@
     "generated_tokens_mean": 225.0,
     "stopped_before_128": 0,
     "stopped_by_eog": 1
+  },
+  {
+    "file": "olmoe-q8.rtrace",
+    "bytes": 46122032,
+    "sha256": "a5a2ddb2e00428232d41abc0983a552a2577647a3b9f590b26af74b7f2a692c3",
+    "model": {
+      "arch": "olmoe",
+      "file": "OLMoE-1B-7B-0125-Instruct-Q8_0.gguf",
+      "name": "olmoe-q8",
+      "sha256": "d4e5c4f4925fc3b685b77f6f04a2647d964b768127d329a7cd421ca8e8259f39"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 200,
+    "rows": 58817,
+    "decode_rows": 50879,
+    "generated_tokens_mean": 254.4,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 4
+  },
+  {
+    "file": "qwen3.6-35b-validacao.rtrace",
+    "bytes": 1608200,
+    "sha256": "093118a698912860aadc79299928e59974da530a6c38ba78002c3f63927bc4de",
+    "model": {
+      "arch": "qwen35moe",
+      "file": "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "name": "qwen3.6-35b-validacao",
+      "sha256": "b46fedd33e0bfb0cae308aa3c158d0a4b2c4a1d2185a1ed6f093cdaf39064772"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 3,
+    "rows": 830,
+    "decode_rows": 727,
+    "generated_tokens_mean": 242.33,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 1
+  },
+  {
+    "file": "qwen3.6-35b-100.rtrace",
+    "bytes": 56350888,
+    "sha256": "7bdad5633981175aa2335e5f3b0daabdbd4db7ed331acf9fe5ef16d4d4bc8891",
+    "model": {
+      "arch": "qwen35moe",
+      "file": "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf",
+      "name": "qwen3.6-35b-100",
+      "sha256": "b46fedd33e0bfb0cae308aa3c158d0a4b2c4a1d2185a1ed6f093cdaf39064772"
+    },
+    "llama_cpp_commit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "sampling": {
+      "max_new_tokens": 256,
+      "seed": 1234,
+      "temperature": 0.0
+    },
+    "prompts": 100,
+    "rows": 29104,
+    "decode_rows": 25600,
+    "generated_tokens_mean": 256.0,
+    "stopped_before_128": 0,
+    "stopped_by_eog": 0
   }
 ]

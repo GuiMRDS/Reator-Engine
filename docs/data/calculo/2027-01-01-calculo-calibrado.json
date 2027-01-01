@@ -1,0 +1,39 @@
+{
+  "compute_ms_per_token": 131.1026479693698,
+  "q3_k_s_runs": [
+    {
+      "measured_ms": 136.95,
+      "read_mb_per_token": 6.339656566929134,
+      "read_ms": 5.47536920731878,
+      "compute_ms": 131.4746307926812
+    },
+    {
+      "measured_ms": 144.53,
+      "read_mb_per_token": 15.977560692913386,
+      "read_ms": 13.799334853941586,
+      "compute_ms": 130.7306651460584
+    }
+  ],
+  "q4_k_m_runs": [
+    {
+      "measured_ms": 185.46,
+      "read_mb_per_token": 28.526027590551184,
+      "read_ms": 24.637065340605194,
+      "compute_ms": 160.8229346593948
+    },
+    {
+      "measured_ms": 196.84,
+      "read_mb_per_token": 27.64667766929134,
+      "read_ms": 23.87759746872699,
+      "compute_ms": 172.96240253127303
+    }
+  ],
+  "q4_k_m_compute_implied_ms": 166.89266859533393,
+  "q4_k_m_compute_predicted_ms": 162.46710316527626,
+  "active_bytes_ratio_q4_q3": 1.2392358635138652,
+  "olmoe_scaled_by_bytes_ms": 81.53031435645981,
+  "olmoe_scaled_by_params_ms": 164.52975038302398,
+  "page_fault_mb_per_s": 1157.8500603128434,
+  "command": "uv run python tools/fit_compute.py --out docs/data/calculo/2027-01-01-calculo-calibrado.json",
+  "created": "2027-01-01T16:06:55+00:00"
+}

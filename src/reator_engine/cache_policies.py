@@ -121,8 +121,8 @@ class LRUScore(ScoreCache):
         super().on_insert(k, prefetch)
         self.last[k] = self.step
 
-    def scores(self):
-        return self.step - self.last
+    def scores(self, part: slice = slice(None)):
+        return self.step - self.last[part]
 
 
 class LFUDecay(ScoreCache):
@@ -150,9 +150,9 @@ class LFUDecay(ScoreCache):
         super().on_insert(k, prefetch)
         self._decay(k)
 
-    def scores(self):
-        age = self.step - self.last
-        decayed = self.count * np.exp2(-age / (self.half_life * self.L))
+    def scores(self, part: slice = slice(None)):
+        age = self.step - self.last[part]
+        decayed = self.count[part] * np.exp2(-age / (self.half_life * self.L))
         return -decayed + age * 1e-9
 
 
@@ -244,17 +244,17 @@ def lru_hit_curves(train: Sequence, L: int, E: int) -> np.ndarray:
     """hits[l, s] = training decode accesses of layer l that an LRU of s slots (s = 0..E)
     would hit, from stack distances (Mattson et al., 1970)."""
     hist = np.zeros((L, E + 1), dtype=np.int64)
-    for layer in range(L):
-        last = np.full(E, -1, dtype=np.int64)
-        t = 0
-        for r in train:
-            for row in r.decode[:, layer].astype(np.int64):
-                lc = last[row]
-                d = (last[None, :] > lc[:, None]).sum(axis=1)
-                d[lc < 0] = E
-                hist[layer] += np.bincount(d, minlength=E + 1)
-                last[row] = t
-                t += 1
+    last = np.full((L, E), -1, dtype=np.int64)
+    layers = np.arange(L)[:, None]
+    t = 0
+    for r in train:
+        for rows in r.decode.astype(np.int64):  # (L, k): every layer of one token at once
+            lc = last[layers, rows]
+            d = (last[:, None, :] > lc[:, :, None]).sum(axis=2)
+            d[lc < 0] = E
+            np.add.at(hist, (layers, d), 1)
+            last[layers, rows] = t
+            t += 1
     hits = np.zeros((L, E + 1), dtype=np.int64)
     hits[:, 1:] = np.cumsum(hist[:, :E], axis=1)
     return hits
@@ -281,6 +281,7 @@ class PerLayer(ScoreCache):
     def reset_cache(self, L, E, size_of):
         super().reset_cache(L, E, size_of)
         self.inner.reset_cache(L, E, size_of)
+        self._by_layer: dict[int, np.ndarray] = {}
 
     def layer_caps(self, cap, size_of, L, E):
         size = [size_of[layer * E] for layer in range(L)]
@@ -314,6 +315,7 @@ class PerLayer(ScoreCache):
     def observe(self, layer, chosen, t, phase, step):
         super().observe(layer, chosen, t, phase, step)
         self.inner.observe(layer, chosen, t, phase, step)
+        self._by_layer = {}
 
     def on_access(self, k, resident):
         self.inner.on_access(k, resident)
@@ -328,6 +330,24 @@ class PerLayer(ScoreCache):
 
     def scores(self):
         return self.inner.scores()
+
+    def victim(self, can_evict, need_layer):
+        """As ScoreCache.victim, scoring only the layer that needs room (same choice)."""
+        if need_layer is None:
+            return super().victim(can_evict, None)
+        part = slice(need_layer * self.E, (need_layer + 1) * self.E)
+        if need_layer not in self._by_layer:
+            s = np.array(self.inner.scores(part), dtype=np.float64)
+            s[~self.resident[part]] = -np.inf
+            self._by_layer[need_layer] = s
+        view = self._by_layer[need_layer]
+        while True:
+            i = int(view.argmax())
+            if view[i] == -np.inf:
+                return None
+            view[i] = -np.inf
+            if can_evict(part.start + i):
+                return part.start + i
 
 
 class CycleAware(ScoreCache):
@@ -441,3 +461,57 @@ class GraphEvict(ScoreCache):
         if self.cycle:
             return (d + self.L * (1.0 / self.p - 1.0)).ravel()
         return (-self.p + d * 1e-9).ravel()
+
+
+class ConfidentPreload(PerLayer):
+    """Part 3: the best Part 2 cache (per-layer, proportional, LFU-decay) plus pre-loads the
+    graph is confident about. After layer l routes, p[l+1] is policy 5's estimate; the
+    candidates are the Experts with p >= theta, or the k most likely.
+
+    `strict=True` is the plan's rule: a step that had to read from disk pre-loads nothing.
+    `strict=False` queues the candidates behind those reads (the simulator's disk always
+    serves demand first), which gives the pre-load its best chance at small budgets, where
+    almost every step misses something."""
+
+    def __init__(self, theta: float | None = None, k: int | None = None, strict: bool = True):
+        if (theta is None) == (k is None):
+            raise ValueError("give theta or k")
+        super().__init__("prop", "lfu")
+        self.theta, self.top, self.strict = theta, k, strict
+        self.graph = GraphEvict(w=0.2)
+        rule = f"t{theta:g}" if k is None else f"k{k}"
+        self.name = f"preload-{rule}{'' if strict else '-queued'}"
+
+    def fit(self, train, n_layers, n_experts):
+        super().fit(train, n_layers, n_experts)
+        self.graph.fit(train, n_layers, n_experts)
+
+    def adopt_fit(self, other: ConfidentPreload) -> None:
+        """Reuse what `other` learned from the same training prompts."""
+        self.k, self.hits = other.k, other.hits
+        self.graph.freq, self.graph.trans = other.graph.freq, other.graph.trans
+
+    def reset_cache(self, L, E, size_of):
+        super().reset_cache(L, E, size_of)
+        self.graph.reset_cache(L, E, size_of)
+        self.missed = False
+
+    def start_prompt(self, task):
+        self.graph.start_prompt(task)
+
+    def observe(self, layer, chosen, t, phase, step):
+        super().observe(layer, chosen, t, phase, step)
+        self.graph.observe(layer, chosen, t, phase, step)
+        self.missed = False
+
+    def on_access(self, k, resident):
+        super().on_access(k, resident)
+        self.missed |= not resident
+
+    def prefetch(self, layer, chosen, t, weights, phase):
+        if phase != "decode" or layer + 1 >= self.L or (self.strict and self.missed):
+            return ()
+        p = self.graph.p[layer + 1]
+        order = np.argsort(-p, kind="stable")
+        n = self.top if self.top is not None else int((p >= self.theta).sum())
+        return [(layer + 1) * self.E + int(e) for e in order[:n]]

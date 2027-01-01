@@ -1,0 +1,1 @@
+uv run python tools/simulate.py D:/reator-engine-data/traces/olmoe-q8.rtrace --jobs 2 --disk docs/data/disco/2026-12-11-nvme-qwen3-30b-q3ks.json --compute-ms-per-token 63.77 --policies lru,belady,lfu-decay:tune,per-layer:fixed:lfu,per-layer:prop:lfu --out docs/data/simulacoes/fase-1-5/olmoe-q8-parte4.csv

@@ -1,0 +1,74 @@
+{
+  "measured_ms_per_token": 282.65,
+  "measured_free_ram_gb": 11.205947875976562,
+  "process_gb_assumed": 0.5,
+  "mmap_mb_per_s": 1157.8500603128434,
+  "mmap_processes": 6,
+  "clean_compute_ms_per_token": 162.46710316527626,
+  "trace": "qwen3-30b-q4km-20.rtrace",
+  "note": "the measured run used one fixed prompt, the Trace has 20 other prompts",
+  "rows": [
+    {
+      "start": "warm",
+      "page_cache_gb": 9.705947875976562,
+      "hit_rate": 0.9773740832711925,
+      "read_mb_per_token": 28.051907811912226,
+      "stall_ms_per_token": 24.22758245945313,
+      "implied_compute_ms": 258.42241754054686,
+      "simulated_ms_per_token": 186.6946856247294,
+      "gap": -0.3394845723519214
+    },
+    {
+      "start": "warm",
+      "page_cache_gb": 10.705947875976562,
+      "hit_rate": 0.985406998631694,
+      "read_mb_per_token": 18.067130181818182,
+      "stall_ms_per_token": 15.604032681862632,
+      "implied_compute_ms": 267.04596731813734,
+      "simulated_ms_per_token": 178.0711358471389,
+      "gap": -0.3699942124636869
+    },
+    {
+      "start": "warm",
+      "page_cache_gb": 11.705947875976562,
+      "hit_rate": 0.9907956083893807,
+      "read_mb_per_token": 11.374739661442007,
+      "stall_ms_per_token": 9.824017851127149,
+      "implied_compute_ms": 272.8259821488728,
+      "simulated_ms_per_token": 172.2911210164034,
+      "gap": -0.3904435838796978
+    },
+    {
+      "start": "cold",
+      "page_cache_gb": 9.705947875976562,
+      "hit_rate": 0.9726855303595133,
+      "read_mb_per_token": 33.857827880314964,
+      "stall_ms_per_token": 29.241979631772693,
+      "implied_compute_ms": 253.40802036822728,
+      "simulated_ms_per_token": 191.70908279704895,
+      "gap": -0.3217439136845959
+    },
+    {
+      "start": "cold",
+      "page_cache_gb": 10.705947875976562,
+      "hit_rate": 0.9778700150933789,
+      "read_mb_per_token": 27.41140278425197,
+      "stall_ms_per_token": 23.674397682240127,
+      "implied_compute_ms": 258.97560231775986,
+      "simulated_ms_per_token": 186.1415008475164,
+      "gap": -0.34144170936664986
+    },
+    {
+      "start": "cold",
+      "page_cache_gb": 11.705947875976562,
+      "hit_rate": 0.979888527213544,
+      "read_mb_per_token": 24.90846780472441,
+      "stall_ms_per_token": 21.51268861012479,
+      "implied_compute_ms": 261.1373113898752,
+      "simulated_ms_per_token": 183.97979177540105,
+      "gap": -0.34908971599009
+    }
+  ],
+  "command": "uv run python tools/calibrate_mmap.py --trace D:/reator-engine-data/traces/qwen3-30b-q4km-20.rtrace --measured docs/data/calculo/2026-12-11-qwen3-30b-q4km-mmap.json --mmap docs/data/disco/2026-12-14-mmap-qwen3-30b-q4km.json --compute-ms 162.46710316527626 --out docs/data/calibracao/2027-01-01-mmap-q4km-11-12-calibrado.json",
+  "created": "2027-01-01T16:07:18+00:00"
+}
