@@ -1,6 +1,6 @@
 #!/bin/sh
 # Phase 1.5 Part 3: confidence-gated pre-load on top of per-layer:prop:lfu, the best cache
-# of Part 2. Qwen3-30B-A3B Q3_K_S Trace, clean compute, NVMe, SATA and HD (assumed).
+# of Part 2. Qwen3-30B-A3B Q3_K_S Trace, calibrated compute, NVMe, SATA and HD (assumed).
 #   sh tools/sweeps_fase15_parte3.sh [nvme|sata|hd ...]     (from the repository root)
 # Every threshold and top-K is measured on the test folds. Picking the best of them there
 # is optimistic; if even that one fails the criterion, no honest choice can pass.
@@ -8,7 +8,7 @@
 set -e
 T=D:/reator-engine-data/traces/qwen3-30b-q3ks.rtrace
 O=docs/data/simulacoes/fase-1-5
-MS=81.53031435645981   # docs/data/calculo/2027-01-01-escala-limpo.json, active bytes
+MS=131.1026479693698   # docs/data/calculo/2027-01-01-calculo-calibrado.json
 POL=preload:k2:queued,preload:k4:queued,preload:t0.3:queued,preload:t0.5:queued,preload:t0.7:queued
 POL=$POL,preload:k2,preload:k4,preload:t0.3,preload:t0.5,preload:t0.7
 for disk in ${@:-nvme sata hd}; do

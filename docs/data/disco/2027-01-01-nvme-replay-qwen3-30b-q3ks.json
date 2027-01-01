@@ -1,0 +1,80 @@
+{
+  "file": "Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf",
+  "trace": "qwen3-30b-q3ks.rtrace",
+  "workers": 8,
+  "pattern": "unbuffered, one batch per (token, layer), sorted by offset, LRU misses",
+  "rows": [
+    {
+      "bytes": 19552651264,
+      "seconds": 7.711911499500275,
+      "mb_per_s": 2535.383252941504,
+      "batch_ms_mean": 6.426592916250229,
+      "batch_ms_p95": 11.637600022368133,
+      "budget_pct": 5.0,
+      "batches": 1200,
+      "experts_per_batch": 8.0
+    },
+    {
+      "bytes": 10014259200,
+      "seconds": 4.073661001282744,
+      "mb_per_s": 2458.294687959218,
+      "batch_ms_mean": 3.3947175010689534,
+      "batch_ms_p95": 6.453300011344254,
+      "budget_pct": 10.0,
+      "batches": 1200,
+      "experts_per_batch": 4.0975
+    },
+    {
+      "bytes": 8431626240,
+      "seconds": 3.5090841006021947,
+      "mb_per_s": 2402.7997045021084,
+      "batch_ms_mean": 2.9242367505018287,
+      "batch_ms_p95": 5.564999999478459,
+      "budget_pct": 15.0,
+      "batches": 1200,
+      "experts_per_batch": 3.45
+    },
+    {
+      "bytes": 6951010304,
+      "seconds": 2.9941296000033617,
+      "mb_per_s": 2321.546236339334,
+      "batch_ms_mean": 2.4951080000028014,
+      "batch_ms_p95": 5.099399946630001,
+      "budget_pct": 20.0,
+      "batches": 1200,
+      "experts_per_batch": 2.8441666666666667
+    },
+    {
+      "bytes": 4747431936,
+      "seconds": 2.2066209997283295,
+      "mb_per_s": 2151.448724807969,
+      "batch_ms_mean": 1.8388508331069413,
+      "batch_ms_p95": 3.968500066548586,
+      "budget_pct": 30.0,
+      "batches": 1200,
+      "experts_per_batch": 1.9425
+    },
+    {
+      "bytes": 3777785856,
+      "seconds": 1.8258536000503227,
+      "mb_per_s": 2069.051897641673,
+      "batch_ms_mean": 1.5215446667086023,
+      "batch_ms_p95": 3.2670999644324183,
+      "budget_pct": 40.0,
+      "batches": 1200,
+      "experts_per_batch": 1.5458333333333334
+    },
+    {
+      "bytes": 3254452224,
+      "seconds": 1.611337800277397,
+      "mb_per_s": 2019.7206466823625,
+      "batch_ms_mean": 1.342781500231164,
+      "batch_ms_p95": 2.729100058786571,
+      "budget_pct": 50.0,
+      "batches": 1200,
+      "experts_per_batch": 1.3316666666666668
+    }
+  ],
+  "command": "uv run python tools/replay_read_bench.py --gguf D:/reator-engine-data/models/Qwen_Qwen3-30B-A3B-Instruct-2507-Q3_K_S.gguf --trace D:/reator-engine-data/traces/qwen3-30b-q3ks.rtrace --out docs/data/disco/2027-01-01-nvme-replay-qwen3-30b-q3ks.json",
+  "created": "2027-01-01T16:06:10+00:00"
+}
